@@ -1,26 +1,307 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Cormorant: типографика бальных приглашений. Manrope: текст и интерфейс. */
+  --font-display: var(--font-cormorant), "Times New Roman", serif;
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+
+  /* Ночь: основа лендинга. Золото шампанского: единственный акцент. */
+  --color-night-950: #050a1c;
+  --color-night-900: #0a1430;
+  --color-night-800: #12204a;
+  --color-night-700: #1d2f63;
+  --color-frost-50: #f4f7fd;
+  --color-frost-100: #e6ecf8;
+  --color-frost-200: #c9d5ee;
+  --color-frost-300: #9fb3dc;
+  --color-ice-400: #8fc1ff;
+  --color-ice-500: #5ea2f5;
+  --color-gold-200: #f6e6bf;
+  --color-gold-300: #ecd29a;
+  --color-gold-400: #d9b56c;
+  --color-gold-500: #b8913f;
+
+  /* Лендинг: полночь, иней и шампанское как единственный акцент. */
+  --color-midnight: #0b1426;
+  --color-midnight-soft: #13203a;
+  --color-ivory: #eef0f3;
+  --color-champagne: #d6bf8e;
+  --color-champagne-deep: #85672f;
+  --color-mist: #9ba7bb;
+  --color-pewter: #556075;
+
+  /* Админка */
+  --color-paper: #f7f8fb;
+  --color-ink: #121826;
+  --color-muted: #5b6475;
+  --color-line: #e2e6ee;
+
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--color-champagne);
+  color: var(--color-midnight);
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-champagne);
+  outline-offset: 4px;
+}
+
+/* ---------------------------------------------------------------------------
+   Ёлочные шары (src/components/ornament.tsx).
+   Нить, золотой колпачок, шар с одним чётким бликом и тонким ободком, без свечения.
+   Корень опускается при загрузке, .ornament-sway медленно качается,
+   .ornament-swing откликается на наведение.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .ornament {
+    --ball: calc(var(--size) * var(--ornament-scale, 1));
+    width: var(--ball);
+  }
+
+  .ornament[data-drop] {
+    animation: ornament-drop 2.2s cubic-bezier(0.22, 1, 0.36, 1) var(--drop-delay) both;
+  }
+
+  .ornament-sway,
+  .ornament-swing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform-origin: 50% 0;
+  }
+
+  .ornament-sway {
+    animation: ornament-sway var(--period) ease-in-out var(--phase) infinite;
+  }
+
+  .ornament-swing {
+    transition: rotate 1.8s cubic-bezier(0.25, 1.6, 0.4, 1);
+  }
+
+  .ornament:hover .ornament-swing {
+    rotate: 5deg;
+  }
+
+  .ornament-thread {
+    width: 1px;
+    height: calc(var(--thread) * var(--thread-scale, 1));
+    background: linear-gradient(to bottom, rgb(214 191 142 / 0), rgb(214 191 142 / 0.75) 40%);
+  }
+
+  .ornament-cap {
+    position: relative;
+    z-index: 1;
+    width: calc(var(--ball) * 0.22);
+    height: calc(var(--ball) * 0.11);
+    margin-bottom: calc(var(--ball) * -0.03);
+    border-radius: 1px 1px 0 0;
+    background: linear-gradient(90deg, #5e4a26, #ecdcb2 34%, #b8975a 62%, #4f3e1f);
+  }
+
+  /* Ушко колпачка, через которое продета нить */
+  .ornament-cap::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    width: calc(var(--ball) * 0.08);
+    aspect-ratio: 1;
+    translate: -50% 45%;
+    border: 1px solid var(--color-champagne);
+    border-radius: 50%;
+  }
+
+  .ornament-ball {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--ball);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, var(--b1), var(--b2) 46%, var(--b3) 100%);
+    box-shadow: inset 0 0 0 1px var(--rim);
+    font-family: var(--font-display);
+    font-size: calc(var(--ball) * 0.42);
+    font-style: italic;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  /* Блик окна: один, с чётким краем */
+  .ornament-ball::before {
+    content: "";
+    position: absolute;
+    top: 13%;
+    left: 20%;
+    width: 26%;
+    height: 17%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 70%);
+    rotate: -30deg;
+  }
+
+  .ornament-ball[data-finish="glass"] {
+    --b1: #33497a;
+    --b2: #14223f;
+    --b3: #060c1a;
+    --rim: rgb(214 191 142 / 0.4);
+    --ink: var(--color-champagne);
+  }
+
+  .ornament-ball[data-finish="gold"] {
+    --b1: #f6ead0;
+    --b2: #cdae70;
+    --b3: #6b5228;
+    --rim: rgb(255 255 255 / 0.18);
+    --ink: var(--color-midnight);
+  }
+
+  .ornament-ball[data-finish="mirror"] {
+    --b1: #ffffff;
+    --b2: #c6ccd6;
+    --b3: #5a6379;
+    --rim: rgb(255 255 255 / 0.25);
+    --ink: var(--color-midnight);
+  }
+
+  .ornament-ball[data-finish="frost"] {
+    --b1: #ffffff;
+    --b2: #e8ebf0;
+    --b3: #aab3c3;
+    --rim: rgb(185 151 90 / 0.6);
+    --ink: var(--color-champagne-deep);
+  }
+
+  /* Подпись капителью: разреженный мелкий капс */
+  .caps {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+  }
+
+  /* Кнопка-приглашение: тонкая золотая рамка, медленная заливка при наведении */
+  .btn-invite {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.875rem;
+    min-height: 3.25rem;
+    padding: 0 2rem;
+    border: 1px solid rgb(214 191 142 / 0.7);
+    color: var(--color-ivory);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition:
+      background-color 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+      color 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-invite:hover {
+    background: var(--color-champagne);
+    border-color: var(--color-champagne);
+    color: var(--color-midnight);
+  }
+
+  .btn-invite:active {
+    scale: 0.985;
+  }
+
+  .btn-invite:disabled {
+    opacity: 0.6;
+  }
+
+  .btn-invite-solid {
+    background: var(--color-champagne);
+    border-color: var(--color-champagne);
+    color: var(--color-midnight);
+  }
+
+  .btn-invite-solid:hover {
+    background: var(--color-ivory);
+    border-color: var(--color-ivory);
+  }
+
+  /* Ссылка: тонкая линия прорисовывается слева направо */
+  .link-line {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    padding-bottom: 2px;
+    transition: background-size 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .link-line:hover,
+  .link-line:focus-visible {
+    background-size: 100% 1px;
+  }
+
+  /* Ромб-разделитель на тонкой линии */
+  .rule-diamond {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .rule-diamond::before,
+  .rule-diamond::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: currentColor;
+    opacity: 0.45;
+  }
+
+  .rule-diamond > span {
+    width: 5px;
+    height: 5px;
+    rotate: 45deg;
+    background: currentColor;
+  }
+}
+
+@keyframes ornament-drop {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ornament-sway {
+  0%,
+  100% {
+    rotate: calc(var(--amp) * -1);
+  }
+  50% {
+    rotate: var(--amp);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,0 +1,196 @@
+"use client";
+
+import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
+import { useActionState, useState } from "react";
+import { registerStudent, type RegisterState } from "@/app/actions/register";
+import { Turnstile } from "@/components/turnstile";
+
+type ClassOption = { id: string; name: string };
+
+const initial: RegisterState = { status: "idle" };
+
+const inputClass =
+  "h-13 w-full border-0 border-b bg-transparent px-0 text-lg text-ivory placeholder:text-mist/50 outline-none transition-colors duration-500 hover:border-ivory/50 focus:border-champagne focus-visible:outline-none";
+
+export function RegistrationForm({
+  classes,
+  turnstileSiteKey,
+  paymentInfo,
+}: {
+  classes: ClassOption[];
+  turnstileSiteKey: string;
+  paymentInfo: string;
+}) {
+  const [state, action, pending] = useActionState(registerStudent, initial);
+  const [dismissed, setDismissed] = useState<RegisterState | null>(null);
+
+  if (state.status === "success" && state !== dismissed) {
+    return (
+      <div role="status" className="py-2 sm:py-4">
+        <span className="grid size-14 place-items-center rounded-full border border-champagne/60 text-champagne">
+          <CheckIcon size={24} weight="light" aria-hidden />
+        </span>
+        <p className="mt-6 font-display text-4xl font-light italic sm:text-5xl">Заявка принята</p>
+        <p className="mt-4 text-ivory/90">{state.fullName}, ты в списке на проверку. Что дальше:</p>
+        <ol className="mt-6">
+          {[
+            `Оплати участие. ${paymentInfo}`,
+            "Организаторы сверят заявку с официальным списком школы.",
+            "Статус заявки узнавай у куратора.",
+          ].map((text, i) => (
+            <li key={i} className="flex gap-5 border-t border-champagne/15 py-4 leading-relaxed text-mist">
+              <span className="w-6 shrink-0 font-display text-xl leading-6 text-champagne italic">
+                {["I", "II", "III"][i]}
+              </span>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          onClick={() => setDismissed(state)}
+          className="caps link-line mt-6 min-h-11 text-mist transition-colors hover:text-champagne"
+        >
+          Зарегистрировать другого ученика
+        </button>
+      </div>
+    );
+  }
+
+  const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
+  const values = state.status === "error" ? state.values ?? {} : {};
+  const formMessage = state.status === "error" ? state.message : undefined;
+  // Новый key после каждой отправки: форма перемонтируется с введёнными значениями и свежей капчей.
+  const formKey = state.status === "error" ? state.id : state.status;
+
+  return (
+    <form
+      key={formKey}
+      action={action}
+      noValidate
+      className="space-y-8"
+    >
+      <Field id="fullName" label="Фамилия и имя" error={errors.fullName}>
+        <input
+          id="fullName"
+          name="fullName"
+          autoComplete="name"
+          required
+          minLength={3}
+          maxLength={120}
+          defaultValue={values.fullName}
+          placeholder="Азамат Анарбек"
+          aria-invalid={Boolean(errors.fullName)}
+          aria-describedby={errors.fullName ? "fullName-error" : undefined}
+          className={`${inputClass} ${errors.fullName ? "border-red-300" : "border-ivory/25"}`}
+        />
+      </Field>
+
+      <div className="grid gap-5 sm:grid-cols-[minmax(0,10rem)_1fr]">
+        <Field id="classId" label="Класс" error={errors.classId}>
+          <div className="relative">
+          <select
+            id="classId"
+            name="classId"
+            required
+            defaultValue={values.classId ?? ""}
+            aria-invalid={Boolean(errors.classId)}
+            aria-describedby={errors.classId ? "classId-error" : undefined}
+            className={`${inputClass} appearance-none pr-8 [&>option]:bg-midnight ${errors.classId ? "border-red-300" : "border-ivory/25"}`}
+          >
+            <option value="" disabled>
+              Выбери
+            </option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <CaretDownIcon
+            size={18}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 text-champagne"
+          />
+          </div>
+        </Field>
+
+        <Field id="phone" label="Телефон" error={errors.phone}>
+          <input
+            id="phone"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
+            maxLength={32}
+            defaultValue={values.phone}
+            placeholder="+7 700 123 45 67"
+            aria-invalid={Boolean(errors.phone)}
+            aria-describedby={errors.phone ? "phone-error" : undefined}
+            className={`${inputClass} ${errors.phone ? "border-red-300" : "border-ivory/25"}`}
+          />
+        </Field>
+      </div>
+
+      <div>
+        <label className="flex items-start gap-3 text-sm leading-relaxed text-mist">
+          <input
+            type="checkbox"
+            name="consent"
+            required
+            defaultChecked={values.consent}
+            className="mt-0.5 size-4 shrink-0 accent-champagne"
+            aria-invalid={Boolean(errors.consent)}
+          />
+          <span>
+            Согласен(на), что ФИО, класс и телефон увидят организаторы бала и мой куратор. Данные нужны только для этого бала.
+          </span>
+        </label>
+        {errors.consent ? <p className="mt-2 text-sm text-red-300">{errors.consent}</p> : null}
+      </div>
+
+      <Turnstile siteKey={turnstileSiteKey} />
+
+      {formMessage ? (
+        <p role="alert" className="border border-red-300/50 px-4 py-3 text-sm text-red-200">
+          {formMessage}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="btn-invite btn-invite-solid w-full sm:w-auto"
+      >
+        {pending ? "Отправляем…" : "Отправить заявку"}
+      </button>
+    </form>
+  );
+}
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="caps block text-champagne">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-sm text-red-300">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

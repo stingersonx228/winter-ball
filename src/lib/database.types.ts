@@ -1,0 +1,156 @@
+// Типы схемы из supabase/migrations/20261126000000_init.sql.
+// После создания проекта можно перегенерировать: supabase gen types typescript --linked > src/lib/database.types.ts
+
+export type StaffRole = "admin" | "teacher";
+export type RegistrationStatus = "pending" | "verified" | "rejected";
+
+export type Database = {
+  public: {
+    Tables: {
+      classes: {
+        Row: { id: string; grade: number; letter: string; created_at: string };
+        Insert: { id?: string; grade: number; letter?: string; created_at?: string };
+        Update: { id?: string; grade?: number; letter?: string; created_at?: string };
+        Relationships: [];
+      };
+      settings: {
+        Row: {
+          id: boolean;
+          registration_open: boolean;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          id?: boolean;
+          registration_open?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          id?: boolean;
+          registration_open?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
+      };
+      staff: {
+        Row: {
+          user_id: string;
+          email: string;
+          role: StaffRole;
+          class_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          email: string;
+          role: StaffRole;
+          class_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          email?: string;
+          role?: StaffRole;
+          class_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_class_id_fkey";
+            columns: ["class_id"];
+            isOneToOne: false;
+            referencedRelation: "classes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      registrations: {
+        Row: {
+          id: string;
+          full_name: string;
+          full_name_key: string;
+          class_id: string;
+          phone: string;
+          status: RegistrationStatus;
+          rejection_reason: string | null;
+          status_changed_at: string | null;
+          status_changed_by: string | null;
+          paid: boolean;
+          paid_at: string | null;
+          paid_by: string | null;
+          checked_in_at: string | null;
+          checked_in_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          full_name: string;
+          full_name_key: string;
+          class_id: string;
+          phone: string;
+          status?: RegistrationStatus;
+          rejection_reason?: string | null;
+          status_changed_at?: string | null;
+          status_changed_by?: string | null;
+          paid?: boolean;
+          paid_at?: string | null;
+          paid_by?: string | null;
+          checked_in_at?: string | null;
+          checked_in_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string;
+          full_name_key?: string;
+          class_id?: string;
+          phone?: string;
+          status?: RegistrationStatus;
+          rejection_reason?: string | null;
+          status_changed_at?: string | null;
+          status_changed_by?: string | null;
+          paid?: boolean;
+          paid_at?: string | null;
+          paid_by?: string | null;
+          checked_in_at?: string | null;
+          checked_in_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "registrations_class_id_fkey";
+            columns: ["class_id"];
+            isOneToOne: false;
+            referencedRelation: "classes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: Record<never, never>;
+    Functions: {
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      can_manage_class: { Args: { p_class_id: string }; Returns: boolean };
+      register_student: {
+        Args: { p_full_name: string; p_class_id: string; p_phone: string };
+        Returns: string;
+      };
+      set_registration_status: {
+        Args: { p_id: string; p_status: RegistrationStatus; p_reason?: string | null };
+        Returns: undefined;
+      };
+      set_registration_paid: { Args: { p_id: string; p_paid: boolean }; Returns: undefined };
+      set_checked_in: { Args: { p_id: string; p_checked_in: boolean }; Returns: string | null };
+    };
+    Enums: {
+      staff_role: StaffRole;
+      registration_status: RegistrationStatus;
+    };
+    CompositeTypes: Record<never, never>;
+  };
+};
