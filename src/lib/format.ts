@@ -17,6 +17,19 @@ export const statusLabel: Record<RegistrationStatus, string> = {
   rejected: "Отклонена",
 };
 
+const LOOKALIKES: Record<string, string> = {
+  ё: "е", ә: "а", ғ: "г", қ: "к", ң: "н", ө: "о", ұ: "у", ү: "у", һ: "х", і: "и",
+};
+
+// Ключ для поиска по ФИО: «Алиев» с русской раскладки находит «Әлиев». Только для поиска, не для дублей.
+export function searchKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[ёәғқңөұүһі]/g, (c) => LOOKALIKES[c] ?? c)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // +77001234567 → +7 700 123 45 67
 export function formatPhone(phone: string): string {
   const m = /^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/.exec(phone);

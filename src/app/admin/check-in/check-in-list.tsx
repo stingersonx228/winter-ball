@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
 import type { RegistrationStatus } from "@/lib/database.types";
 import { LocalTime } from "@/components/local-time";
+import { searchKey } from "@/lib/format";
 import { setCheckedIn } from "../actions";
 import { PaidBadge, StatusBadge } from "../badges";
 
@@ -15,8 +16,6 @@ type Row = {
   paid: boolean;
   checkedInAt: string | null;
 };
-
-const normalize = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
 
 const REFRESH_MS = 20_000;
 const MAX_RESULTS = 30;
@@ -38,12 +37,12 @@ export function CheckInList({ rows }: { rows: Row[] }) {
   const arrived = rows.filter((r) => r.checkedInAt).length;
 
   const results = useMemo(() => {
-    const q = normalize(deferred);
+    const q = searchKey(deferred);
     if (!q) return [];
     const words = q.split(" ");
     return rows
       .filter((r) => {
-        const name = normalize(`${r.fullName} ${r.className}`);
+        const name = searchKey(`${r.fullName} ${r.className}`);
         return words.every((w) => name.includes(w));
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName, "ru"))

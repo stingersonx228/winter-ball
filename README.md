@@ -23,7 +23,7 @@
 ### 1. Supabase
 
 1. Создайте проект на [supabase.com](https://supabase.com).
-2. Примените миграцию [`supabase/migrations/20261126000000_init.sql`](supabase/migrations/20261126000000_init.sql): вставьте её в SQL Editor и выполните, либо выполните `supabase link` и `supabase db push`. Повторный запуск безопасен.
+2. Примените миграции из [`supabase/migrations/`](supabase/migrations/) по порядку имён: вставьте каждую в SQL Editor и выполните, либо выполните `supabase link` и `supabase db push`. Повторный запуск безопасен.
 3. **Authentication → Sign In / Providers:** отключите *Allow new users to sign up*. Организаторов добавляют только приглашением.
 4. **Authentication → URL Configuration:**
    - Site URL: адрес сайта, например `https://ball.example.com`;
