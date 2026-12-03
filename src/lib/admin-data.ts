@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { RegistrationStatus } from "@/lib/database.types";
-import { compareClasses, formatClass } from "@/lib/format";
+import { compareClasses, formatClass, searchKey } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export type RegistrationRow = {
@@ -57,10 +57,6 @@ function mapRow(r: RawRow): RegistrationRow {
   };
 }
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 // Выборка идёт от имени текущего пользователя: классрук получает только свой класс (RLS).
 export async function listRegistrations(filters: Filters = {}): Promise<RegistrationRow[]> {
   const supabase = await createClient();
@@ -69,11 +65,14 @@ export async function listRegistrations(filters: Filters = {}): Promise<Registra
   if (filters.class) query = query.eq("class_id", filters.class);
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.paid) query = query.eq("paid", filters.paid === "yes");
-  if (filters.q) query = query.ilike("full_name", `%${escapeLike(filters.q)}%`);
 
   const { data, error } = await query;
   if (error) throw new Error(`Не удалось загрузить заявки: ${error.message}`);
-  return data.map(mapRow);
+  const rows = data.map(mapRow);
+  if (!filters.q) return rows;
+  // Поиск по ФИО здесь, а не через ilike: тот не сопоставляет казахские буквы с русскими.
+  const q = searchKey(filters.q);
+  return rows.filter((r) => searchKey(r.fullName).includes(q));
 }
 
 export async function listClasses(): Promise<{ id: string; name: string; grade: number; letter: string }[]> {

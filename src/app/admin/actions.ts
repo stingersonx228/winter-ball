@@ -125,7 +125,7 @@ const classInput = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[А-ЯЁA-Z]{0,2}$/, "Литера — одна-две буквы или пусто"),
+    .regex(/^[А-ЯЁӘҒҚҢӨҰҮҺІA-Z]{0,2}$/, "Литера — одна-две буквы или пусто"),
 });
 
 export async function addClass(input: z.input<typeof classInput>): Promise<ActionResult> {
