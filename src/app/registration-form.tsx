@@ -4,6 +4,7 @@ import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { useActionState, useState } from "react";
 import { registerStudent, type RegisterState } from "@/app/actions/register";
 import { Turnstile } from "@/components/turnstile";
+import { ReceiptInput } from "./receipt-input";
 
 type ClassOption = { id: string; name: string };
 
@@ -23,6 +24,9 @@ export function RegistrationForm({
 }) {
   const [state, action, pending] = useActionState(registerStudent, initial);
   const [dismissed, setDismissed] = useState<RegisterState | null>(null);
+  // Живут вне формы с key: переживают её перемонтирование после ошибки сервера.
+  const [solo, setSolo] = useState(false);
+  const [receipt, setReceipt] = useState<File | null>(null);
 
   if (state.status === "success" && state !== dismissed) {
     return (
@@ -31,10 +35,13 @@ export function RegistrationForm({
           <CheckIcon size={24} weight="light" aria-hidden />
         </span>
         <p className="mt-6 font-display text-4xl font-light italic sm:text-5xl">Заявка принята</p>
-        <p className="mt-4 text-ivory/90">{state.fullName}, ты в списке на проверку. Что дальше:</p>
+        <p className="mt-4 text-ivory/90">
+          {state.fullName}
+          {state.partnerName ? ` и ${state.partnerName}` : ""}, заявка на проверке. Что дальше:
+        </p>
         <ol className="mt-6">
           {[
-            `Оплати участие. ${paymentInfo}`,
+            "Куратор проверит квитанцию и отметит оплату.",
             "Организаторы сверят заявку с официальным списком школы.",
             "Статус заявки узнавай у куратора.",
           ].map((text, i) => (
@@ -48,7 +55,11 @@ export function RegistrationForm({
         </ol>
         <button
           type="button"
-          onClick={() => setDismissed(state)}
+          onClick={() => {
+            setDismissed(state);
+            setSolo(false);
+            setReceipt(null);
+          }}
           className="caps link-line mt-6 min-h-11 text-mist transition-colors hover:text-champagne"
         >
           Зарегистрировать другого ученика
@@ -70,7 +81,7 @@ export function RegistrationForm({
       noValidate
       className="space-y-8"
     >
-      <Field id="fullName" label="Фамилия и имя" error={errors.fullName}>
+      <Field id="fullName" label="Твои фамилия и имя" error={errors.fullName}>
         <input
           id="fullName"
           name="fullName"
@@ -133,6 +144,40 @@ export function RegistrationForm({
         </Field>
       </div>
 
+      <div className="space-y-4">
+        <Field id="partnerName" label="Фамилия и имя пары" error={solo ? undefined : errors.partnerName}>
+          <input
+            id="partnerName"
+            name="partnerName"
+            autoComplete="off"
+            maxLength={120}
+            disabled={solo}
+            defaultValue={values.partnerName}
+            placeholder={solo ? "Иду без пары" : "Айгерим Нурлан"}
+            aria-invalid={!solo && Boolean(errors.partnerName)}
+            aria-describedby={!solo && errors.partnerName ? "partnerName-error" : undefined}
+            className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-40 ${
+              !solo && errors.partnerName ? "border-red-300" : "border-ivory/25"
+            }`}
+          />
+        </Field>
+        <label className="flex w-fit cursor-pointer items-center gap-3 text-sm text-mist">
+          <input
+            type="checkbox"
+            name="solo"
+            checked={solo}
+            onChange={(e) => setSolo(e.target.checked)}
+            className="size-4 shrink-0 accent-champagne"
+          />
+          Иду без пары
+        </label>
+      </div>
+
+      <div className="space-y-3">
+        <ReceiptInput file={receipt} onChange={setReceipt} error={errors.receipt} />
+        <p className="text-sm leading-relaxed text-mist">{paymentInfo}</p>
+      </div>
+
       <div>
         <label className="flex items-start gap-3 text-sm leading-relaxed text-mist">
           <input
@@ -144,7 +189,7 @@ export function RegistrationForm({
             aria-invalid={Boolean(errors.consent)}
           />
           <span>
-            Согласен(на), что ФИО, класс и телефон увидят организаторы бала и мой куратор. Данные нужны только для этого бала.
+            Согласен(на), что ФИО, класс, телефон, имя пары и квитанцию увидят организаторы бала и мой куратор. Данные нужны только для этого бала.
           </span>
         </label>
         {errors.consent ? <p className="mt-2 text-sm text-red-300">{errors.consent}</p> : null}

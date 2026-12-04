@@ -11,7 +11,15 @@ import { PaidBadge, StatusBadge } from "./badges";
 const btn =
   "h-9 rounded-lg px-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
 
-export function RegistrationItem({ row, canDelete }: { row: RegistrationRow; canDelete: boolean }) {
+export function RegistrationItem({
+  row,
+  receiptUrl,
+  canDelete,
+}: {
+  row: RegistrationRow;
+  receiptUrl: string | null;
+  canDelete: boolean;
+}) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -44,7 +52,34 @@ export function RegistrationItem({ row, canDelete }: { row: RegistrationRow; can
             </span>
           ) : null}
         </div>
+        <p className="mt-1 text-sm text-ink">
+          {row.partnerName ? (
+            <>
+              <span className="text-muted">Пара:</span> {row.partnerName}
+            </>
+          ) : (
+            <span className="text-muted">Без пары</span>
+          )}
+        </p>
         <p className="mt-1 text-sm text-muted">
+          {receiptUrl ? (
+            <>
+              <a
+                href={receiptUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-sky-700 underline-offset-2 hover:underline"
+              >
+                Квитанция
+              </a>
+              <span className="mx-2">·</span>
+            </>
+          ) : row.receiptPath ? null : (
+            <>
+              <span>Без квитанции</span>
+              <span className="mx-2">·</span>
+            </>
+          )}
           <a href={`tel:${row.phone}`} className="hover:text-ink">
             {formatPhone(row.phone)}
           </a>

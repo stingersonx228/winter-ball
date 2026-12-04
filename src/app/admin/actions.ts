@@ -91,9 +91,20 @@ export async function deleteRegistration(id: string): Promise<ActionResult> {
   if (staff?.role !== "admin") return fail("Удалять заявки может только админ.");
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("registrations").delete().eq("id", id).select("id");
+  const { data, error } = await supabase
+    .from("registrations")
+    .delete()
+    .eq("id", id)
+    .select("id, receipt_path");
   if (error) return fail(rpcErrorMessage(error));
   if (!data.length) return fail("Заявка не найдена.");
+
+  // Заявка уже удалена; если файл не удалился, это не повод показывать админу ошибку.
+  const paths = data.map((r) => r.receipt_path).filter((p): p is string => Boolean(p));
+  if (paths.length) {
+    const { error: storageError } = await createAdminClient().storage.from("receipts").remove(paths);
+    if (storageError) console.error("receipt delete failed", { paths, message: storageError.message });
+  }
   refreshAdmin();
   return done(undefined);
 }

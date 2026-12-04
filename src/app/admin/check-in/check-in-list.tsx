@@ -11,6 +11,7 @@ type Row = {
   id: string;
   fullName: string;
   className: string;
+  partnerName: string | null;
   status: RegistrationStatus;
   paid: boolean;
   checkedInAt: string | null;
@@ -43,7 +44,7 @@ export function CheckInList({ rows }: { rows: Row[] }) {
     const words = q.split(" ");
     return rows
       .filter((r) => {
-        const name = normalize(`${r.fullName} ${r.className}`);
+        const name = normalize(`${r.fullName} ${r.className} ${r.partnerName ?? ""}`);
         return words.every((w) => name.includes(w));
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName, "ru"))
@@ -114,6 +115,7 @@ function CheckInRow({ row }: { row: Row }) {
           <p className="text-lg font-semibold">
             {row.fullName} <span className="text-muted">· {row.className}</span>
           </p>
+          <p className="text-sm text-muted">{row.partnerName ? `Пара: ${row.partnerName}` : "Без пары"}</p>
           <div className="mt-1 flex flex-wrap gap-2">
             <StatusBadge status={row.status} />
             <PaidBadge paid={row.paid} />

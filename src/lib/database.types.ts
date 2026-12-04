@@ -82,6 +82,8 @@ export type Database = {
           paid_by: string | null;
           checked_in_at: string | null;
           checked_in_by: string | null;
+          partner_name: string | null;
+          receipt_path: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -100,6 +102,8 @@ export type Database = {
           paid_by?: string | null;
           checked_in_at?: string | null;
           checked_in_by?: string | null;
+          partner_name?: string | null;
+          receipt_path?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -118,6 +122,8 @@ export type Database = {
           paid_by?: string | null;
           checked_in_at?: string | null;
           checked_in_by?: string | null;
+          partner_name?: string | null;
+          receipt_path?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -137,7 +143,13 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       can_manage_class: { Args: { p_class_id: string }; Returns: boolean };
       register_student: {
-        Args: { p_full_name: string; p_class_id: string; p_phone: string };
+        Args: {
+          p_full_name: string;
+          p_class_id: string;
+          p_phone: string;
+          p_partner_name: string | null;
+          p_receipt_path: string;
+        };
         Returns: string;
       };
       set_registration_status: {

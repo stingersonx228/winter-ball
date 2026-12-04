@@ -24,6 +24,7 @@ export default async function CheckInPage() {
           id: r.id,
           fullName: r.fullName,
           className: r.className,
+          partnerName: r.partnerName,
           status: r.status,
           paid: r.paid,
           checkedInAt: r.checkedInAt,

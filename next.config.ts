@@ -17,6 +17,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["exceljs"],
+  experimental: {
+    // Квитанция до 4 МБ плюс поля формы. Больше Vercel всё равно не примет (лимит 4,5 МБ).
+    serverActions: { bodySizeLimit: "4.4mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

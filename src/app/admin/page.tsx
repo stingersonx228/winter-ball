@@ -1,7 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
-import { computeStats, filtersSchema, listClasses, listRegistrations } from "@/lib/admin-data";
+import { computeStats, filtersSchema, listClasses, listRegistrations, signReceiptUrls } from "@/lib/admin-data";
 import { RegistrationItem } from "./registration-item";
 
 export const metadata = { title: "Заявки" };
@@ -24,6 +24,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
     staff.role === "admin" ? listClasses() : Promise.resolve([]),
   ]);
   const stats = computeStats(all ?? rows);
+  const receiptUrls = await signReceiptUrls(rows);
 
   const exportParams = new URLSearchParams();
   for (const [k, v] of Object.entries(filters)) if (v) exportParams.set(k, v);
@@ -36,7 +37,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
             Заявки{staff.role === "teacher" && staff.className ? ` · ${staff.className}` : ""}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Сверьте заявку с официальным списком, затем отметьте оплату.
+            Сверьте заявку с официальным списком и квитанцию, затем отметьте оплату.
           </p>
         </div>
         <a
@@ -133,7 +134,12 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
           {rows.map((r) => (
-            <RegistrationItem key={r.id} row={r} canDelete={staff.role === "admin"} />
+            <RegistrationItem
+              key={r.id}
+              row={r}
+              receiptUrl={r.receiptPath ? (receiptUrls.get(r.receiptPath) ?? null) : null}
+              canDelete={staff.role === "admin"}
+            />
           ))}
         </ul>
       )}

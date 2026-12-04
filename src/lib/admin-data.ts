@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { RegistrationStatus } from "@/lib/database.types";
 import { compareClasses, formatClass } from "@/lib/format";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type RegistrationRow = {
@@ -10,6 +11,8 @@ export type RegistrationRow = {
   className: string;
   classId: string;
   phone: string;
+  partnerName: string | null;
+  receiptPath: string | null;
   status: RegistrationStatus;
   rejectionReason: string | null;
   paid: boolean;
@@ -27,13 +30,15 @@ export const filtersSchema = z.object({
 export type Filters = z.infer<typeof filtersSchema>;
 
 const SELECT =
-  "id, full_name, class_id, phone, status, rejection_reason, paid, checked_in_at, created_at, classes(grade, letter)";
+  "id, full_name, class_id, phone, partner_name, receipt_path, status, rejection_reason, paid, checked_in_at, created_at, classes(grade, letter)";
 
 type RawRow = {
   id: string;
   full_name: string;
   class_id: string;
   phone: string;
+  partner_name: string | null;
+  receipt_path: string | null;
   status: RegistrationStatus;
   rejection_reason: string | null;
   paid: boolean;
@@ -49,6 +54,8 @@ function mapRow(r: RawRow): RegistrationRow {
     classId: r.class_id,
     className: r.classes ? formatClass(r.classes.grade, r.classes.letter) : "—",
     phone: r.phone,
+    partnerName: r.partner_name,
+    receiptPath: r.receipt_path,
     status: r.status,
     rejectionReason: r.rejection_reason,
     paid: r.paid,
@@ -74,6 +81,23 @@ export async function listRegistrations(filters: Filters = {}): Promise<Registra
   const { data, error } = await query;
   if (error) throw new Error(`Не удалось загрузить заявки: ${error.message}`);
   return data.map(mapRow);
+}
+
+// Временные ссылки на квитанции. Пути берутся только из строк, которые пользователю уже отдал RLS,
+// поэтому подписывать их секретным ключом безопасно: чужую квитанцию так не получить.
+export async function signReceiptUrls(rows: Pick<RegistrationRow, "receiptPath">[]): Promise<Map<string, string>> {
+  const paths = rows.map((r) => r.receiptPath).filter((p): p is string => Boolean(p));
+  if (paths.length === 0) return new Map();
+  const { data, error } = await createAdminClient().storage.from("receipts").createSignedUrls(paths, 60 * 60);
+  if (error) {
+    console.error("sign receipts failed", { message: error.message });
+    return new Map();
+  }
+  const urls = new Map<string, string>();
+  for (const item of data) {
+    if (item.path && item.signedUrl) urls.set(item.path, item.signedUrl);
+  }
+  return urls;
 }
 
 export async function listClasses(): Promise<{ id: string; name: string; grade: number; letter: string }[]> {

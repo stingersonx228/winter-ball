@@ -64,7 +64,9 @@ export async function GET(request: NextRequest) {
     { header: "№", key: "n", width: 6 },
     { header: "ФИО", key: "name", width: 32 },
     { header: "Класс", key: "class", width: 8 },
+    { header: "Пара", key: "partner", width: 32 },
     { header: "Телефон", key: "phone", width: 18 },
+    { header: "Квитанция", key: "receipt", width: 12 },
     { header: "Статус", key: "status", width: 15 },
     { header: "Оплата", key: "paid", width: 12 },
     { header: "Пришёл", key: "arrived", width: 18 },
@@ -76,7 +78,9 @@ export async function GET(request: NextRequest) {
       n: i + 1,
       name: r.fullName,
       class: r.className,
+      partner: r.partnerName ?? "Без пары",
       phone: formatPhone(r.phone),
+      receipt: r.receiptPath ? "Есть" : "Нет",
       status: statusLabel[r.status],
       paid: r.paid ? "Да" : "Нет",
       arrived: formatDate(r.checkedInAt),
@@ -92,11 +96,18 @@ export async function GET(request: NextRequest) {
     { header: "№", key: "n", width: 6 },
     { header: "ФИО", key: "name", width: 36 },
     { header: "Класс", key: "class", width: 8 },
+    { header: "Пара", key: "partner", width: 32 },
     { header: "Отметка", key: "mark", width: 12 },
   ];
   rows
     .filter((r) => r.status === "verified" && r.paid)
-    .forEach((r, i) => door.addRow({ n: i + 1, name: r.fullName, class: r.className, mark: r.checkedInAt ? "✓" : "" }));
+    .forEach((r, i) => door.addRow({
+        n: i + 1,
+        name: r.fullName,
+        class: r.className,
+        partner: r.partnerName ?? "",
+        mark: r.checkedInAt ? "✓" : "",
+      }));
   styleHeader(door);
   door.pageSetup = { orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
