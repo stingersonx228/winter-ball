@@ -121,6 +121,17 @@ export async function registerStudent(
     return fail({ fieldErrors, message });
   }
   const data = { ...parsed.data, partnerName: partner.name };
+  const supabase = createAdminClient();
+
+  // Закрытая регистрация отсекается до капчи и загрузки файла: не гоняем мегабайты впустую.
+  const settings = await supabase.from("settings").select("registration_open").eq("id", true).single();
+  if (settings.error) {
+    console.error("settings read failed", { message: settings.error.message });
+    return fail({ message: "Регистрация временно недоступна. Попробуй позже." });
+  }
+  if (!settings.data.registration_open) {
+    return fail({ message: rpcErrorMessage({ message: "registration_closed" }) });
+  }
 
   const bytes = new Uint8Array(await data.receipt.arrayBuffer());
   const mime = sniffReceiptMime(bytes);
@@ -133,7 +144,6 @@ export async function registerStudent(
     return fail({ message: "Проверка на робота не прошла. Попробуй ещё раз." });
   }
 
-  const supabase = createAdminClient();
   const path = `${crypto.randomUUID()}.${RECEIPT_TYPES[mime]}`;
   const upload = await supabase.storage
     .from("receipts")
