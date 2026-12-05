@@ -17,7 +17,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
     paid: pick(raw.paid),
   });
 
-  const hasFilters = Boolean(filters.q || filters.class || filters.status || filters.paid);
+  const hasFilters = Boolean(filters.q || filters.class || filters.status);
   const [rows, all, classes] = await Promise.all([
     listRegistrations(filters),
     hasFilters ? listRegistrations() : null,
@@ -37,7 +37,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
             Заявки{staff.role === "teacher" && staff.className ? ` · ${staff.className}` : ""}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Сверьте заявку с официальным списком и квитанцию, затем отметьте оплату.
+            Сверьте квитанцию и имя отправителя с выпиской, затем подтвердите оплату или отклоните заявку.
           </p>
         </div>
         <a
@@ -48,13 +48,12 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
         </a>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
           ["Всего", stats.total],
-          ["На проверке", stats.pending],
-          ["Подтверждено", stats.verified],
-          ["Оплачено", stats.paid],
-          ["Допущено", stats.admitted],
+          ["Ждут проверки", stats.pending],
+          ["Оплата подтверждена", stats.verified],
+          ["Отклонено", stats.rejected],
           ["Пришло", stats.arrived],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-line bg-white px-4 py-3">
@@ -66,7 +65,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
 
       <Form action="/admin" className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-3">
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
-          Поиск по ФИО
+          Поиск по ФИО или отправителю
           <input
             name="q"
             defaultValue={filters.q}
@@ -100,21 +99,9 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
             className="h-10 rounded-lg border border-line bg-white px-2 text-sm text-ink"
           >
             <option value="">Все</option>
-            <option value="pending">На проверке</option>
-            <option value="verified">Подтверждена</option>
+            <option value="pending">Ждёт проверки</option>
+            <option value="verified">Оплата подтверждена</option>
             <option value="rejected">Отклонена</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted">
-          Оплата
-          <select
-            name="paid"
-            defaultValue={filters.paid ?? ""}
-            className="h-10 rounded-lg border border-line bg-white px-2 text-sm text-ink"
-          >
-            <option value="">Все</option>
-            <option value="yes">Оплачено</option>
-            <option value="no">Не оплачено</option>
           </select>
         </label>
         <button className="h-10 rounded-lg bg-night-900 px-4 text-sm font-semibold text-white hover:bg-night-800">

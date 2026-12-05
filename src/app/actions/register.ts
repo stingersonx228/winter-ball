@@ -8,9 +8,9 @@ import { RECEIPT_MAX_BYTES, RECEIPT_TYPES, sniffReceiptMime } from "@/lib/receip
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyTurnstile } from "@/lib/turnstile";
 
-export type RegisterField = "fullName" | "classId" | "phone" | "partnerName" | "receipt" | "consent";
+export type RegisterField = "fullName" | "classId" | "phone" | "partnerName" | "payerName" | "receipt" | "consent";
 
-type TextValues = Partial<Record<"fullName" | "classId" | "phone" | "partnerName", string>>;
+type TextValues = Partial<Record<"fullName" | "classId" | "phone" | "partnerName" | "payerName", string>>;
 
 export type RegisterState =
   | { status: "idle" }
@@ -51,6 +51,17 @@ const schema = z.object({
       }
       return normalized;
     }),
+  payerName: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, " "))
+    .pipe(
+      z
+        .string()
+        .min(2, "Укажи имя отправителя перевода")
+        .max(120, "Слишком длинно")
+        .regex(/^[\p{L}][\p{L}' ’.-]*$/u, "Только буквы, пробелы, точка и дефис"),
+    ),
   receipt: z
     .instanceof(File, { error: "Приложи квитанцию об оплате" })
     .refine((f) => f.size > 0, "Приложи квитанцию об оплате")
@@ -86,6 +97,7 @@ export async function registerStudent(
     phone: String(formData.get("phone") ?? ""),
     solo: formData.get("solo") === "on",
     partnerName: String(formData.get("partnerName") ?? ""),
+    payerName: String(formData.get("payerName") ?? ""),
     receipt: receipt instanceof File ? receipt : undefined,
     consent: formData.get("consent") ?? undefined,
     turnstileToken: String(formData.get("cf-turnstile-response") ?? ""),
@@ -95,6 +107,7 @@ export async function registerStudent(
     classId: raw.classId,
     phone: raw.phone,
     partnerName: raw.partnerName,
+    payerName: raw.payerName,
     solo: raw.solo,
     consent: raw.consent === "on",
   };
@@ -159,6 +172,7 @@ export async function registerStudent(
     p_phone: data.phone,
     p_partner_name: data.partnerName,
     p_receipt_path: path,
+    p_payer_name: data.payerName,
   });
 
   if (error) {

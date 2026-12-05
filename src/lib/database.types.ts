@@ -84,6 +84,7 @@ export type Database = {
           checked_in_by: string | null;
           partner_name: string | null;
           receipt_path: string | null;
+          payer_name: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -104,6 +105,7 @@ export type Database = {
           checked_in_by?: string | null;
           partner_name?: string | null;
           receipt_path?: string | null;
+          payer_name?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -124,6 +126,7 @@ export type Database = {
           checked_in_by?: string | null;
           partner_name?: string | null;
           receipt_path?: string | null;
+          payer_name?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -149,6 +152,7 @@ export type Database = {
           p_phone: string;
           p_partner_name: string | null;
           p_receipt_path: string;
+          p_payer_name: string;
         };
         Returns: string;
       };

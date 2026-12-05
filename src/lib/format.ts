@@ -12,8 +12,8 @@ export function compareClasses(
 }
 
 export const statusLabel: Record<RegistrationStatus, string> = {
-  pending: "На проверке",
-  verified: "Подтверждена",
+  pending: "Ждёт проверки",
+  verified: "Оплата подтверждена",
   rejected: "Отклонена",
 };
 

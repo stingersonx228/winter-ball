@@ -13,6 +13,7 @@ export type RegistrationRow = {
   phone: string;
   partnerName: string | null;
   receiptPath: string | null;
+  payerName: string | null;
   status: RegistrationStatus;
   rejectionReason: string | null;
   paid: boolean;
@@ -30,7 +31,7 @@ export const filtersSchema = z.object({
 export type Filters = z.infer<typeof filtersSchema>;
 
 const SELECT =
-  "id, full_name, class_id, phone, partner_name, receipt_path, status, rejection_reason, paid, checked_in_at, created_at, classes(grade, letter)";
+  "id, full_name, class_id, phone, partner_name, receipt_path, payer_name, status, rejection_reason, paid, checked_in_at, created_at, classes(grade, letter)";
 
 type RawRow = {
   id: string;
@@ -39,6 +40,7 @@ type RawRow = {
   phone: string;
   partner_name: string | null;
   receipt_path: string | null;
+  payer_name: string | null;
   status: RegistrationStatus;
   rejection_reason: string | null;
   paid: boolean;
@@ -56,6 +58,7 @@ function mapRow(r: RawRow): RegistrationRow {
     phone: r.phone,
     partnerName: r.partner_name,
     receiptPath: r.receipt_path,
+    payerName: r.payer_name,
     status: r.status,
     rejectionReason: r.rejection_reason,
     paid: r.paid,
@@ -76,7 +79,12 @@ export async function listRegistrations(filters: Filters = {}): Promise<Registra
   if (filters.class) query = query.eq("class_id", filters.class);
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.paid) query = query.eq("paid", filters.paid === "yes");
-  if (filters.q) query = query.ilike("full_name", `%${escapeLike(filters.q)}%`);
+  if (filters.q) {
+    // Ищем и по ученику, и по отправителю перевода. Символы синтаксиса фильтра PostgREST убираем.
+    // В кавычках PostgREST сам снимает один уровень обратных слэшей, поэтому удваиваем их.
+    const q = escapeLike(filters.q.replace(/[,()"\\]/g, " ").trim()).replace(/\\/g, "\\\\");
+    if (q) query = query.or(`full_name.ilike."%${q}%",payer_name.ilike."%${q}%"`);
+  }
 
   const { data, error } = await query;
   if (error) throw new Error(`Не удалось загрузить заявки: ${error.message}`);
@@ -107,16 +115,13 @@ export async function listClasses(): Promise<{ id: string; name: string; grade: 
   return [...data].sort(compareClasses).map((c) => ({ ...c, name: formatClass(c.grade, c.letter) }));
 }
 
-export type Stats = { total: number; pending: number; verified: number; paid: number; admitted: number; arrived: number };
+export type Stats = { total: number; pending: number; verified: number; rejected: number; arrived: number };
 
-export function computeStats(rows: Pick<RegistrationRow, "status" | "paid" | "checkedInAt">[]): Stats {
-  const s: Stats = { total: 0, pending: 0, verified: 0, paid: 0, admitted: 0, arrived: 0 };
+export function computeStats(rows: Pick<RegistrationRow, "status" | "checkedInAt">[]): Stats {
+  const s: Stats = { total: 0, pending: 0, verified: 0, rejected: 0, arrived: 0 };
   for (const r of rows) {
     s.total++;
-    if (r.status === "pending") s.pending++;
-    if (r.status === "verified") s.verified++;
-    if (r.paid) s.paid++;
-    if (r.status === "verified" && r.paid) s.admitted++;
+    s[r.status]++;
     if (r.checkedInAt) s.arrived++;
   }
   return s;

@@ -41,9 +41,9 @@ export function RegistrationForm({
         </p>
         <ol className="mt-6">
           {[
-            "Куратор проверит квитанцию и отметит оплату.",
-            "Организаторы сверят заявку с официальным списком школы.",
-            "Статус заявки узнавай у куратора.",
+            "Казначей сверит квитанцию с поступлением на счёт.",
+            "После подтверждения оплаты ты в списке на вход.",
+            "На входе назови фамилию.",
           ].map((text, i) => (
             <li key={i} className="flex gap-5 border-t border-champagne/15 py-4 leading-relaxed text-mist">
               <span className="w-6 shrink-0 font-display text-xl leading-6 text-champagne italic">
@@ -173,9 +173,26 @@ export function RegistrationForm({
         </label>
       </div>
 
-      <div className="space-y-3">
-        <ReceiptInput file={receipt} onChange={setReceipt} error={errors.receipt} />
+      <div className="space-y-5">
         <p className="text-sm leading-relaxed text-mist">{paymentInfo}</p>
+        <Field id="payerName" label="Имя отправителя перевода" error={errors.payerName}>
+          <input
+            id="payerName"
+            name="payerName"
+            autoComplete="off"
+            required
+            maxLength={120}
+            defaultValue={values.payerName}
+            placeholder="Азамат А."
+            aria-invalid={Boolean(errors.payerName)}
+            aria-describedby={errors.payerName ? "payerName-error" : "payerName-hint"}
+            className={`${inputClass} ${errors.payerName ? "border-red-300" : "border-ivory/25"}`}
+          />
+          <p id="payerName-hint" className="pt-1 text-xs text-mist">
+            Как оно записано в банке у того, кто переводил. Если платили родители, укажи их.
+          </p>
+        </Field>
+        <ReceiptInput file={receipt} onChange={setReceipt} error={errors.receipt} />
       </div>
 
       <div>
@@ -189,7 +206,7 @@ export function RegistrationForm({
             aria-invalid={Boolean(errors.consent)}
           />
           <span>
-            Согласен(на), что ФИО, класс, телефон, имя пары и квитанцию увидят организаторы бала и мой куратор. Данные нужны только для этого бала.
+            Согласен(на), что ФИО, класс, телефон, имя пары, имя отправителя и квитанцию увидят организаторы бала. Данные нужны только для этого бала.
           </span>
         </label>
         {errors.consent ? <p className="mt-2 text-sm text-red-300">{errors.consent}</p> : null}

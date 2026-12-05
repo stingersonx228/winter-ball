@@ -4,6 +4,7 @@ const messages: Record<string, string> = {
   duplicate_name: "Ученик с таким ФИО в этом классе уже зарегистрирован.",
   duplicate_phone: "Этот номер телефона уже использован при регистрации.",
   receipt_required: "Приложи квитанцию об оплате.",
+  payer_required: "Укажи имя отправителя перевода.",
   not_found: "Заявка не найдена или у вас нет к ней доступа.",
   reason_required: "Укажите причину отклонения.",
   already_checked_in: "Ученик уже отмечен на входе.",

@@ -7,12 +7,9 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Вход для организаторов", robots: { index: false } };
 
-export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+export default async function LoginPage() {
   const session = await getSession();
   if (session.kind === "staff") redirect("/admin");
-
-  const { error } = await searchParams;
-  const linkError = error === "link";
 
   return (
     <main className="flex flex-1 items-center justify-center bg-paper px-4 py-16 text-ink">
@@ -26,7 +23,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <div className="mt-4 space-y-4">
             <p className="text-sm text-muted">
               Аккаунт {session.email ? <b className="text-ink">{session.email}</b> : null} не
-              добавлен в список организаторов. Попросите админа пригласить вас.
+              добавлен в список организаторов.
             </p>
             <form action={signOut}>
               <button className="h-11 w-full rounded-lg border border-line bg-white text-sm font-medium hover:bg-frost-50">
@@ -37,13 +34,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         ) : (
           <>
             <p className="mt-2 text-sm text-muted">
-              Войдите по логину и паролю организаторов. Кураторы могут войти по ссылке на почту.
+              Вход для казначея и организаторов по логину и паролю.
             </p>
-            {linkError ? (
-              <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                Ссылка недействительна или устарела. Запросите новую.
-              </p>
-            ) : null}
             <LoginForm />
           </>
         )}

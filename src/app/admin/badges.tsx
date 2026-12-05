@@ -14,15 +14,3 @@ export function StatusBadge({ status }: { status: RegistrationStatus }) {
     </span>
   );
 }
-
-export function PaidBadge({ paid }: { paid: boolean }) {
-  return (
-    <span
-      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-        paid ? "bg-sky-50 text-sky-800 ring-sky-200" : "bg-white text-muted ring-line"
-      }`}
-    >
-      {paid ? "Оплачено" : "Не оплачено"}
-    </span>
-  );
-}

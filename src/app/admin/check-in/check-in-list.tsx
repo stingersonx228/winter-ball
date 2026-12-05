@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "r
 import type { RegistrationStatus } from "@/lib/database.types";
 import { LocalTime } from "@/components/local-time";
 import { setCheckedIn } from "../actions";
-import { PaidBadge, StatusBadge } from "../badges";
+import { StatusBadge } from "../badges";
 
 type Row = {
   id: string;
@@ -94,7 +94,7 @@ function CheckInRow({ row }: { row: Row }) {
   const [error, setError] = useState<string | null>(null);
   // Server Action делает revalidatePath, поэтому свежие данные приходят в props сразу после ответа.
   const checkedInAt = row.checkedInAt;
-  const allowed = row.status === "verified" && row.paid;
+  const allowed = row.status === "verified";
 
   const toggle = (next: boolean) => {
     setError(null);
@@ -118,7 +118,6 @@ function CheckInRow({ row }: { row: Row }) {
           <p className="text-sm text-muted">{row.partnerName ? `Пара: ${row.partnerName}` : "Без пары"}</p>
           <div className="mt-1 flex flex-wrap gap-2">
             <StatusBadge status={row.status} />
-            <PaidBadge paid={row.paid} />
           </div>
         </div>
 
@@ -147,7 +146,7 @@ function CheckInRow({ row }: { row: Row }) {
           </button>
         ) : (
           <span className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-            {row.status !== "verified" ? "Заявка не подтверждена" : "Нет оплаты"}
+            {row.status === "rejected" ? "Заявка отклонена" : "Оплата не подтверждена"}
           </span>
         )}
       </div>

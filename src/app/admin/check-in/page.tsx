@@ -16,7 +16,7 @@ export default async function CheckInPage() {
         </h1>
         <p className="mt-1 text-sm text-muted">
           Найдите ученика по фамилии и отметьте вход. Пропустить можно только с подтверждённой
-          заявкой и оплатой.
+          оплатой.
         </p>
       </div>
       <CheckInList
