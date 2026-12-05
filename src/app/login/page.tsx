@@ -37,7 +37,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         ) : (
           <>
             <p className="mt-2 text-sm text-muted">
-              Пароль не нужен: пришлём на почту одноразовую ссылку для входа.
+              Войдите по логину и паролю организаторов. Кураторы могут войти по ссылке на почту.
             </p>
             {linkError ? (
               <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
