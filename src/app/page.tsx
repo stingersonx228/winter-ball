@@ -1,78 +1,71 @@
 import { connection } from "next/server";
 import { event } from "@/config/event";
 import { MotionRoot } from "@/components/motion-root";
+import { DressCodeScene } from "@/components/scenes/dress-code-scene";
 import { HeroScene } from "@/components/scenes/hero-scene";
 import { KineticHeading, ScrollReveal } from "@/components/scenes/scroll-reveal";
 import { StepsScene } from "@/components/scenes/steps-scene";
+import { getDictionary } from "@/i18n/dictionary";
+import { getLocale } from "@/i18n/locale";
 import { publicEnv } from "@/lib/env";
 import { getPublicData } from "@/lib/public-data";
 import { RegistrationForm } from "./registration-form";
 
-function formatEventDate(iso: string, timeZone: string) {
-  const date = new Date(iso);
-  const day = new Intl.DateTimeFormat("ru-RU", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone,
-  }).format(date);
-  const time = new Intl.DateTimeFormat("ru-RU", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone,
-  }).format(date);
-  return { day, time };
+function formatEventTime(startsAt: string, endsAt: string | null, timeZone: string, intlLocale: string) {
+  const day = new Intl.DateTimeFormat(intlLocale, { weekday: "long", day: "numeric", month: "long", timeZone }).format(
+    new Date(startsAt),
+  );
+  const short = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "long", timeZone }).format(
+    new Date(startsAt),
+  );
+  const time = (iso: string) =>
+    new Intl.DateTimeFormat(intlLocale, { hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
+  const hours = endsAt ? `${time(startsAt)}–${time(endsAt)}` : time(startsAt);
+  return { day, short, hours };
 }
 
 export default async function Home() {
   await connection();
-  const data = await getPublicData();
+  const [data, locale] = await Promise.all([getPublicData(), getLocale()]);
+  const t = getDictionary(locale);
   const env = publicEnv();
 
-  const when = event.startsAt && event.timeZone ? formatEventDate(event.startsAt, event.timeZone) : null;
+  const when =
+    event.startsAt && event.timeZone
+      ? formatEventTime(event.startsAt, event.endsAt, event.timeZone, t.intlLocale)
+      : null;
 
   const details = [
-    when ? { label: "Когда", value: `${when.day}, ${when.time}` } : null,
+    when ? { label: t.details.when, value: `${when.day}, ${when.hours}` } : null,
     event.venue
-      ? { label: "Где", value: event.address ? `${event.venue}, ${event.address}` : event.venue }
+      ? { label: t.details.where, value: event.address ? `${event.venue}, ${event.address}` : event.venue }
       : null,
-    event.price ? { label: "Стоимость", value: event.price } : null,
-    event.dressCode ? { label: "Дресс-код", value: event.dressCode } : null,
+    event.price ? { label: t.details.price, value: event.price } : null,
+    event.dressCode ? { label: t.details.dressCode, value: event.dressCode } : null,
   ].filter((d): d is { label: string; value: string } => d !== null);
 
   const isOpen = data?.registrationOpen === true && data.classes.length > 0;
-
-  const steps = [
-    { title: "Оплати участие", text: event.paymentInfo },
-    {
-      title: "Зарегистрируйся",
-      text: "Укажи себя, пару и приложи квитанцию в форме ниже. Бал только для старших классов.",
-    },
-    {
-      title: "Приходи по списку",
-      text: "Казначей сверит квитанцию с поступлением на счёт. На входе тебя найдут по фамилии.",
-    },
-  ];
 
   return (
     <MotionRoot>
       <div className="flex flex-1 flex-col overflow-x-clip bg-ivory text-midnight">
         <HeroScene
-          schoolName={event.schoolName}
-          dateLabel={when ? when.day : "Скоро"}
-          tagline={event.tagline}
-          ctaLabel={isOpen ? "Зарегистрироваться" : "Как попасть на бал"}
+          locale={locale}
+          texts={{ hero: t.hero, nav: t.nav, countdown: t.countdown }}
+          theme={event.theme}
+          dateLabel={when ? `${when.short} · ${when.hours}` : t.hero.soon}
+          ctaLabel={isOpen ? t.hero.ctaOpen : t.hero.ctaClosed}
           startsAt={event.startsAt}
         />
 
         <main>
           {details.length > 0 ? (
-            <section aria-labelledby="details" className="bg-ivory px-6 pt-24 sm:px-10 sm:pt-32">
+            <section aria-labelledby="details" className="bg-ivory px-6 py-24 sm:px-10 sm:py-32">
               <ScrollReveal className="mx-auto max-w-3xl">
                 <div className="border border-champagne-deep/40 px-6 py-14 text-center outline outline-offset-[-9px] outline-champagne-deep/20 sm:px-16 sm:py-20">
-                  <p className="caps text-champagne-deep">Приглашение</p>
+                  <p className="caps text-champagne-deep">{t.details.eyebrow}</p>
                   <h2 id="details" className="mt-5 font-display text-5xl font-light sm:text-6xl">
-                    Детали <span className="italic">вечера</span>
+                    {t.details.title1} <span className="italic">{t.details.title2}</span>
                   </h2>
                   <div aria-hidden className="rule-diamond mx-auto mt-8 w-40 text-champagne-deep">
                     <span />
@@ -90,16 +83,17 @@ export default async function Home() {
             </section>
           ) : null}
 
+          {event.theme ? <DressCodeScene texts={t.dress} theme={event.theme} /> : null}
+
           {event.program.length > 0 ? (
             <section aria-labelledby="program" className="bg-ivory px-6 pt-24 sm:px-10 sm:pt-32">
               <div className="mx-auto max-w-3xl">
                 <div className="text-center">
-                  <p className="caps text-champagne-deep">Вечер</p>
                   <KineticHeading
                     id="program"
-                    className="mt-5 font-display text-[clamp(3rem,7vw,6rem)] leading-[0.95] font-light"
+                    className="font-display text-[clamp(3rem,7vw,6rem)] leading-[0.95] font-light"
                   >
-                    Программа
+                    {t.program}
                   </KineticHeading>
                 </div>
                 <ScrollReveal className="mt-14">
@@ -121,7 +115,12 @@ export default async function Home() {
             </section>
           ) : null}
 
-          <StepsScene steps={steps} />
+          <StepsScene
+            eyebrow={t.steps.eyebrow}
+            title1={t.steps.title1}
+            title2={t.steps.title2}
+            steps={t.steps.items}
+          />
 
           <section
             id="register"
@@ -130,43 +129,34 @@ export default async function Home() {
           >
             <div className="mx-auto grid max-w-6xl gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
               <div className="lg:pt-6">
-                <p className="caps text-champagne">Регистрация</p>
+                <p className="caps text-champagne">{t.register.eyebrow}</p>
                 <KineticHeading
                   id="register-title"
                   className="mt-5 font-display text-[clamp(3rem,6vw,5.5rem)] leading-[0.95] font-light"
                 >
-                  Твой вечер
+                  {t.register.title1}
                   <br />
-                  <span className="italic text-champagne">начинается здесь</span>
+                  <span className="italic text-champagne">{t.register.title2}</span>
                 </KineticHeading>
                 <div aria-hidden className="rule-diamond mt-10 w-40 text-champagne">
                   <span />
                 </div>
-                <p className="mt-8 max-w-sm leading-relaxed text-mist">
-                  Одна заявка на одного ученика: себя и пару, если идёшь не один. Квитанцию сверяет казначей.
-                </p>
+                <p className="mt-8 max-w-sm leading-relaxed text-mist">{t.register.intro}</p>
               </div>
 
               <ScrollReveal>
                 <div className="border border-champagne/30 px-6 py-10 outline outline-offset-[-8px] outline-champagne/10 sm:px-12 sm:py-14">
                   {data === null ? (
-                    <Notice title="Регистрация временно недоступна">
-                      Не получилось связаться с сервером. Обнови страницу через пару минут.
-                    </Notice>
+                    <Notice title={t.register.unavailableTitle}>{t.register.unavailableText}</Notice>
                   ) : !data.registrationOpen ? (
-                    <Notice title="Регистрация пока закрыта">
-                      Следи за новостями в чате класса: как только регистрацию откроют, форма
-                      появится здесь.
-                    </Notice>
+                    <Notice title={t.register.closedTitle}>{t.register.closedText}</Notice>
                   ) : data.classes.length === 0 ? (
-                    <Notice title="Регистрация скоро откроется">
-                      Организаторы ещё добавляют список классов.
-                    </Notice>
+                    <Notice title={t.register.soonTitle}>{t.register.soonText}</Notice>
                   ) : (
                     <RegistrationForm
                       classes={data.classes}
                       turnstileSiteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
-                      paymentInfo={event.paymentInfo}
+                      locale={locale}
                     />
                   )}
                 </div>
@@ -181,13 +171,16 @@ export default async function Home() {
               as="p"
               className="font-display text-[clamp(3.25rem,9vw,8rem)] leading-[0.95] font-light italic"
             >
-              До встречи <span className="text-champagne">на балу</span>
+              {t.footer.line1} <span className="text-champagne">{t.footer.line2}</span>
             </KineticHeading>
             <div aria-hidden className="rule-diamond mx-auto mt-10 w-40 text-champagne">
               <span />
             </div>
             <div className="caps mt-10 flex flex-col items-center gap-4 text-mist sm:flex-row sm:justify-between">
-              <p>{event.schoolName ? `${event.title}, ${event.schoolName}` : event.title}</p>
+              <p>{event.theme ? `${event.title} · ${event.theme}` : event.title}</p>
+              <a href="/login" className="link-line inline-block py-2 transition-colors hover:text-champagne sm:hidden">
+                {t.nav.organizers}
+              </a>
               {event.contacts.length > 0 ? (
                 <ul className="flex flex-wrap justify-center gap-x-8 gap-y-2">
                   {event.contacts.map((c) => (

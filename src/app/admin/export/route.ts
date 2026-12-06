@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
     class: sp.get("class") || undefined,
     status: sp.get("status") || undefined,
     paid: sp.get("paid") || undefined,
+    pairing: sp.get("pairing") || undefined,
   });
 
   let rows: RegistrationRow[];
@@ -64,10 +65,12 @@ export async function GET(request: NextRequest) {
     { header: "№", key: "n", width: 6 },
     { header: "ФИО", key: "name", width: 32 },
     { header: "Класс", key: "class", width: 8 },
+    { header: "Участие", key: "attendance", width: 12 },
     { header: "Пара", key: "partner", width: 32 },
+    { header: "Класс пары", key: "partnerClass", width: 11 },
+    { header: "Пара связана", key: "linked", width: 13 },
     { header: "Телефон", key: "phone", width: 18 },
-    { header: "Отправитель перевода", key: "payer", width: 26 },
-    { header: "Квитанция", key: "receipt", width: 12 },
+    { header: "Чек", key: "receipt", width: 8 },
     { header: "Статус", key: "status", width: 20 },
     { header: "Пришёл", key: "arrived", width: 18 },
     { header: "Причина отказа", key: "reason", width: 30 },
@@ -78,9 +81,11 @@ export async function GET(request: NextRequest) {
       n: i + 1,
       name: r.fullName,
       class: r.className,
-      partner: r.partnerName ?? "Без пары",
+      attendance: r.attendance === "pair" ? "Пара" : "Зритель",
+      partner: r.partnerName ?? "",
+      partnerClass: r.partnerClassName ?? "",
+      linked: r.attendance === "pair" ? (r.partnerId ? "Да" : "Не найдена") : "",
       phone: formatPhone(r.phone),
-      payer: r.payerName ?? "",
       receipt: r.receiptPath ? "Есть" : "Нет",
       status: statusLabel[r.status],
       arrived: formatDate(r.checkedInAt),
@@ -105,7 +110,7 @@ export async function GET(request: NextRequest) {
         n: i + 1,
         name: r.fullName,
         class: r.className,
-        partner: r.partnerName ?? "",
+        partner: r.partnerName ?? "Зритель",
         mark: r.checkedInAt ? "✓" : "",
       }));
   styleHeader(door);
@@ -113,7 +118,7 @@ export async function GET(request: NextRequest) {
 
   const buffer = await wb.xlsx.writeBuffer();
   const stamp = new Date().toISOString().slice(0, 10);
-  const filename = `zimniy-bal-${stamp}.xlsx`;
+  const filename = `winter-ball-${stamp}.xlsx`;
 
   return new NextResponse(buffer as ArrayBuffer, {
     headers: {

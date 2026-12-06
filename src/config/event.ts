@@ -7,10 +7,12 @@ export const PHONE_COUNTRY_CODE = "7";
 const eventSchema = z
   .object({
     title: z.string().min(1),
+    // Тема вечера: крупно под названием на первом экране
+    theme: z.string().min(1).nullable(),
     schoolName: z.string().min(1).nullable(),
-    tagline: z.string().min(1).nullable(),
     // ISO-время со смещением, например "2026-12-26T18:00:00+05:00"
     startsAt: z.iso.datetime({ offset: true }).nullable(),
+    endsAt: z.iso.datetime({ offset: true }).nullable(),
     // IANA-зона для показа даты, например "Asia/Almaty"
     timeZone: z.string().min(1).nullable(),
     venue: z.string().min(1).nullable(),
@@ -18,8 +20,11 @@ const eventSchema = z
     price: z.string().min(1).nullable(),
     dressCode: z.string().min(1).nullable(),
     program: z.array(z.object({ time: z.string().min(1), title: z.string().min(1) })),
-    paymentInfo: z.string().min(1),
     contacts: z.array(z.object({ label: z.string().min(1), href: z.url() })),
+  })
+  .refine((e) => !e.endsAt || (e.startsAt !== null && Date.parse(e.endsAt) > Date.parse(e.startsAt)), {
+    message: "endsAt должен быть позже startsAt",
+    path: ["endsAt"],
   })
   .refine((e) => !e.startsAt || e.timeZone, {
     message: "Если задано startsAt, укажи timeZone",
@@ -41,18 +46,18 @@ function isValidTimeZone(tz: string): boolean {
 
 export type EventInfo = z.infer<typeof eventSchema>;
 
+// Тексты на двух языках (описание, дресс-код, шаги) лежат в src/i18n/dictionary.ts.
 export const event: EventInfo = eventSchema.parse({
-  title: "Зимний бал",
+  title: "Winter Ball 2026",
+  theme: "Hollywood Glam",
   schoolName: null,
-  tagline: "Один вечер, чтобы надеть лучшее и потанцевать с теми, с кем ты учишься.",
-  startsAt: null,
-  timeZone: null,
-  venue: null,
+  startsAt: "2026-12-19T13:00:00+05:00",
+  endsAt: "2026-12-19T18:00:00+05:00",
+  timeZone: "Asia/Almaty",
+  venue: "Aziza Grand Hall",
   address: null,
-  price: null,
-  dressCode: null,
+  price: "3000 ₸",
+  dressCode: "Hollywood Glam",
   program: [],
-  paymentInfo:
-    "Оплата переводом организатору. Сохрани квитанцию: её нужно приложить к заявке.",
   contacts: [],
 });

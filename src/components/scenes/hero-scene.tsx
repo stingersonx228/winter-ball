@@ -12,15 +12,15 @@ import {
 import Link from "next/link";
 import { useRef } from "react";
 import { Countdown } from "@/components/countdown";
+import { LangSwitch } from "@/components/lang-switch";
 import { Ornament, type OrnamentFinish } from "@/components/ornament";
+import type { Dictionary, Locale } from "@/i18n/dictionary";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-const STATEMENTS = [
-  { mark: "I", title: "Надень лучшее", note: "Платье, костюм, бабочка: вечер, ради которого их стоит достать." },
-  { mark: "II", title: "Пригласи на танец", note: "Музыка, свет и зал, который в этот вечер не похож на школьный." },
-  { mark: "III", title: "Запомни этот вечер", note: "Один вечер для всех старших классов. Фотографии останутся надолго." },
-];
+const MARKS = ["I", "II", "III"];
+
+type Statement = { mark: string; title: string; note: string };
 
 // Шары висят на верхней линии рамки. На телефоне они мельче и на коротких нитях.
 const ORNAMENTS: {
@@ -31,21 +31,24 @@ const ORNAMENTS: {
   drop: number;
   place: string;
 }[] = [
-  { finish: "glass", size: 118, thread: "20svh", period: 11, drop: 0.5, place: "left-[7%] sm:left-[9%]" },
-  { finish: "frost", size: 66, thread: "8svh", period: 8, drop: 0.7, place: "left-[27%] sm:left-[20%]" },
+  { finish: "ruby", size: 118, thread: "20svh", period: 11, drop: 0.5, place: "left-[7%] sm:left-[9%]" },
+  { finish: "gold", size: 66, thread: "8svh", period: 8, drop: 0.7, place: "left-[27%] sm:left-[20%]" },
   { finish: "mirror", size: 60, thread: "27svh", period: 12, drop: 0.85, place: "right-[27%] max-sm:[--thread-scale:0.3] sm:right-[20%]" },
-  { finish: "gold", size: 100, thread: "12svh", period: 10, drop: 0.6, place: "right-[7%] sm:right-[9%]" },
+  { finish: "emerald", size: 100, thread: "12svh", period: 10, drop: 0.6, place: "right-[7%] sm:right-[9%]" },
 ];
 
 type HeroSceneProps = {
-  schoolName: string | null;
+  locale: Locale;
+  texts: Pick<Dictionary, "hero" | "nav" | "countdown">;
+  theme: string | null;
   dateLabel: string;
-  tagline: string | null;
   ctaLabel: string;
   startsAt: string | null;
 };
 
-export function HeroScene({ schoolName, dateLabel, tagline, ctaLabel, startsAt }: HeroSceneProps) {
+export function HeroScene({ locale, texts, theme, dateLabel, ctaLabel, startsAt }: HeroSceneProps) {
+  const { hero, nav } = texts;
+  const statements: Statement[] = hero.statements.map((s, i) => ({ ...s, mark: MARKS[i] ?? String(i + 1) }));
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
   const still = useMotionValue(0);
@@ -78,6 +81,14 @@ export function HeroScene({ schoolName, dateLabel, tagline, ctaLabel, startsAt }
           transition={{ duration: 1.8, ease: EASE }}
           className="absolute inset-3 border border-champagne/35 outline outline-offset-[-7px] outline-champagne/15 sm:inset-5"
         />
+        {/* Лампочки афиши по рамке */}
+        <motion.div
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1.2, ease: EASE, delay: 1.6 }}
+          className="marquee-lights absolute inset-[18px] sm:inset-[26px]"
+        />
 
         <motion.div style={{ y: ornamentsY }} className="absolute inset-x-3 top-3 sm:inset-x-5 sm:top-5">
           {ORNAMENTS.map((o) => (
@@ -99,16 +110,22 @@ export function HeroScene({ schoolName, dateLabel, tagline, ctaLabel, startsAt }
           className="absolute inset-x-3 top-3 z-20 flex items-center justify-between px-5 py-5 sm:inset-x-5 sm:top-5 sm:px-8 sm:py-6"
         >
           <Link href="/" className="caps text-ivory/85 transition-colors hover:text-champagne">
-            {schoolName ?? "Зимний бал"}
+            {nav.home}
           </Link>
-          <Link href="/login" className="caps link-line text-ivory/85 transition-colors hover:text-champagne">
-            Организаторам
-          </Link>
+          <div className="flex items-center gap-4 sm:gap-8">
+            <LangSwitch locale={locale} />
+            <Link
+              href="/login"
+              className="caps link-line hidden text-ivory/85 transition-colors hover:text-champagne sm:inline-block"
+            >
+              {nav.organizers}
+            </Link>
+          </div>
         </motion.nav>
 
         <motion.div
           style={{ opacity: heroOpacity, y: heroY }}
-          className="relative z-10 flex h-full flex-col items-center justify-center px-6 pb-[9svh] text-center"
+          className="relative z-10 flex h-full flex-col items-center justify-center px-9 pt-24 pb-[8svh] text-center sm:px-6 sm:pt-20"
         >
           <motion.p
             initial={{ opacity: 0 }}
@@ -116,21 +133,33 @@ export function HeroScene({ schoolName, dateLabel, tagline, ctaLabel, startsAt }
             transition={{ duration: 1.4, ease: EASE, delay: 0.3 }}
             className="caps flex items-center gap-4 text-champagne"
           >
-            <span aria-hidden className="h-px w-8 bg-champagne/60" />
-            Приглашение
-            <span aria-hidden className="h-px w-8 bg-champagne/60" />
+            <span aria-hidden className="hidden h-px w-8 bg-champagne/60 sm:block" />
+            {hero.eyebrow}
+            <span aria-hidden className="hidden h-px w-8 bg-champagne/60 sm:block" />
           </motion.p>
 
-          <h1 className="mt-6 font-display text-[clamp(4.5rem,15vw,13.5rem)] leading-[0.82] font-light tracking-[-0.02em] sm:mt-8">
-            <Letters text="Зимний" delay={0.45} />
-            <motion.span
-              initial={{ opacity: 0, letterSpacing: "0.18em" }}
-              animate={{ opacity: 1, letterSpacing: "-0.01em" }}
-              transition={{ duration: 2, ease: EASE, delay: 1 }}
-              className="block pl-[0.9em] text-champagne italic sm:-mt-[0.06em] sm:pl-[1.6em]"
-            >
-              бал
-            </motion.span>
+          <h1 className="mt-6 sm:mt-8">
+            <span className="block font-display text-[clamp(3.75rem,12vw,10.5rem)] leading-[0.82] font-light tracking-[-0.02em]">
+              <Letters text="Winter" delay={0.45} />
+              <motion.span
+                initial={{ opacity: 0, letterSpacing: "0.18em" }}
+                animate={{ opacity: 1, letterSpacing: "-0.01em" }}
+                transition={{ duration: 2, ease: EASE, delay: 1 }}
+                className="block pl-[0.9em] text-champagne italic sm:-mt-[0.06em] sm:pl-[1.6em]"
+              >
+                Ball
+              </motion.span>
+            </span>
+            {theme ? (
+              <motion.span
+                initial={{ opacity: 0, letterSpacing: "0.6em" }}
+                animate={{ opacity: 1, letterSpacing: "0.14em" }}
+                transition={{ duration: 2.2, ease: EASE, delay: 1.3 }}
+                className="marquee-type text-gold mt-5 block text-[clamp(1.6rem,4.6vw,3.6rem)] sm:mt-7"
+              >
+                {theme}
+              </motion.span>
+            ) : null}
           </h1>
 
           <motion.div
@@ -142,17 +171,15 @@ export function HeroScene({ schoolName, dateLabel, tagline, ctaLabel, startsAt }
             <div aria-hidden className="rule-diamond w-48 text-champagne">
               <span />
             </div>
-            {tagline ? (
-              <p className="mt-6 max-w-md font-display text-xl leading-snug text-mist italic sm:text-2xl">
-                {tagline}
-              </p>
-            ) : null}
+            <p className="mt-6 max-w-md font-display text-xl leading-snug text-mist italic sm:text-2xl">
+              {hero.tagline}
+            </p>
             <a href="#register" className="btn-invite mt-9">
               {ctaLabel}
             </a>
             {startsAt ? (
               <div className="mt-8">
-                <Countdown target={startsAt} />
+                <Countdown target={startsAt} texts={texts.countdown} />
               </div>
             ) : null}
           </motion.div>
@@ -163,14 +190,14 @@ export function HeroScene({ schoolName, dateLabel, tagline, ctaLabel, startsAt }
           className="caps absolute inset-x-3 bottom-3 z-10 flex items-end justify-between px-5 py-5 text-mist sm:inset-x-5 sm:bottom-5 sm:px-8 sm:py-6"
         >
           <p>
-            <span className="text-champagne">Когда</span>&nbsp;&nbsp;{dateLabel}
+            <span className="text-champagne">{hero.when}</span>&nbsp;&nbsp;{dateLabel}
           </p>
-          <p className="hidden sm:block">Листай вниз</p>
+          <p className="hidden sm:block">{hero.scroll}</p>
         </motion.div>
 
         <div className="pointer-events-none absolute inset-0 z-20 motion-reduce:hidden">
-          {STATEMENTS.map((s, i) => (
-            <StatementLayer key={s.title} statement={s} index={i} progress={p} last={i === STATEMENTS.length - 1} />
+          {statements.map((s, i) => (
+            <StatementLayer key={s.title} statement={s} index={i} progress={p} last={i === statements.length - 1} />
           ))}
         </div>
 
@@ -183,7 +210,7 @@ export function HeroScene({ schoolName, dateLabel, tagline, ctaLabel, startsAt }
       </div>
 
       <div className="hidden px-6 pb-24 motion-reduce:block">
-        {STATEMENTS.map((s) => (
+        {statements.map((s) => (
           <div key={s.title} className="mx-auto max-w-3xl border-t border-champagne/25 py-16 text-center">
             <p className="caps text-champagne">{s.mark}</p>
             <p className="mt-5 font-display text-5xl font-light italic">{s.title}</p>
@@ -221,7 +248,7 @@ function StatementLayer({
   progress,
   last,
 }: {
-  statement: (typeof STATEMENTS)[number];
+  statement: Statement;
   index: number;
   progress: MotionValue<number>;
   last: boolean;

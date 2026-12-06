@@ -10,9 +10,9 @@ const ROMAN = ["I", "II", "III", "IV", "V"];
 
 // Шары висят на провисающей гирлянде: top совпадает с высотой кривой над центром колонки.
 const STEP_ORNAMENTS: { finish: OrnamentFinish; thread: string; top: number }[] = [
-  { finish: "glass", thread: "48px", top: 32 },
+  { finish: "ruby", thread: "48px", top: 32 },
   { finish: "gold", thread: "72px", top: 56 },
-  { finish: "mirror", thread: "48px", top: 32 },
+  { finish: "emerald", thread: "48px", top: 32 },
 ];
 
 const ornamentVariants = {
@@ -33,7 +33,17 @@ const textVariants = {
   }),
 };
 
-export function StepsScene({ steps }: { steps: { title: string; text: string }[] }) {
+export function StepsScene({
+  eyebrow,
+  title1,
+  title2,
+  steps,
+}: {
+  eyebrow: string;
+  title1: string;
+  title2: string;
+  steps: { title: string; text: string }[];
+}) {
   const garland = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const still = useMotionValue(1);
@@ -49,12 +59,12 @@ export function StepsScene({ steps }: { steps: { title: string; text: string }[]
     >
       <div className="mx-auto max-w-6xl">
         <div className="text-center">
-          <p className="caps text-champagne-deep">Порядок</p>
+          <p className="caps text-champagne-deep">{eyebrow}</p>
           <KineticHeading
             id="how"
             className="mt-5 font-display text-[clamp(3rem,7vw,6rem)] leading-[0.95] font-light tracking-[-0.01em]"
           >
-            Как попасть <span className="italic text-champagne-deep">на бал</span>
+            {title1} <span className="italic text-champagne-deep">{title2}</span>
           </KineticHeading>
         </div>
 
@@ -106,7 +116,6 @@ export function StepsScene({ steps }: { steps: { title: string; text: string }[]
                       amp={1.6}
                       className="[--ornament-scale:0.7] [--thread-scale:0.25] md:[--ornament-scale:1] md:[--thread-scale:1]"
                     >
-                      <span className="sr-only">Шаг </span>
                       {ROMAN[i] ?? i + 1}
                     </Ornament>
                   </motion.div>

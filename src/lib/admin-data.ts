@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { RegistrationStatus } from "@/lib/database.types";
+import type { Attendance, RegistrationStatus } from "@/lib/database.types";
 import { compareClasses, formatClass } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +11,10 @@ export type RegistrationRow = {
   className: string;
   classId: string;
   phone: string;
+  attendance: Attendance;
   partnerName: string | null;
+  partnerClassName: string | null;
+  partnerId: string | null;
   receiptPath: string | null;
   payerName: string | null;
   status: RegistrationStatus;
@@ -21,24 +24,29 @@ export type RegistrationRow = {
   createdAt: string;
 };
 
+// pairing: matched — пара связана, missing — указал пару, но она не найдена, spectator — зритель.
 export const filtersSchema = z.object({
   q: z.string().trim().max(100).optional().catch(undefined),
   class: z.uuid().optional().catch(undefined),
   status: z.enum(["pending", "verified", "rejected"]).optional().catch(undefined),
   paid: z.enum(["yes", "no"]).optional().catch(undefined),
+  pairing: z.enum(["matched", "missing", "spectator"]).optional().catch(undefined),
 });
 
 export type Filters = z.infer<typeof filtersSchema>;
 
 const SELECT =
-  "id, full_name, class_id, phone, partner_name, receipt_path, payer_name, status, rejection_reason, paid, checked_in_at, created_at, classes(grade, letter)";
+  "id, full_name, class_id, phone, attendance, partner_name, partner_class_id, partner_id, receipt_path, payer_name, status, rejection_reason, paid, checked_in_at, created_at, classes!registrations_class_id_fkey(grade, letter), partner_class:classes!registrations_partner_class_id_fkey(grade, letter)";
 
 type RawRow = {
   id: string;
   full_name: string;
   class_id: string;
   phone: string;
+  attendance: Attendance;
   partner_name: string | null;
+  partner_class_id: string | null;
+  partner_id: string | null;
   receipt_path: string | null;
   payer_name: string | null;
   status: RegistrationStatus;
@@ -47,6 +55,7 @@ type RawRow = {
   checked_in_at: string | null;
   created_at: string;
   classes: { grade: number; letter: string } | null;
+  partner_class: { grade: number; letter: string } | null;
 };
 
 function mapRow(r: RawRow): RegistrationRow {
@@ -56,7 +65,10 @@ function mapRow(r: RawRow): RegistrationRow {
     classId: r.class_id,
     className: r.classes ? formatClass(r.classes.grade, r.classes.letter) : "—",
     phone: r.phone,
+    attendance: r.attendance,
     partnerName: r.partner_name,
+    partnerClassName: r.partner_class ? formatClass(r.partner_class.grade, r.partner_class.letter) : null,
+    partnerId: r.partner_id,
     receiptPath: r.receipt_path,
     payerName: r.payer_name,
     status: r.status,
@@ -79,11 +91,14 @@ export async function listRegistrations(filters: Filters = {}): Promise<Registra
   if (filters.class) query = query.eq("class_id", filters.class);
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.paid) query = query.eq("paid", filters.paid === "yes");
+  if (filters.pairing === "matched") query = query.not("partner_id", "is", null);
+  if (filters.pairing === "missing") query = query.eq("attendance", "pair").is("partner_id", null);
+  if (filters.pairing === "spectator") query = query.eq("attendance", "spectator");
   if (filters.q) {
-    // Ищем и по ученику, и по отправителю перевода. Символы синтаксиса фильтра PostgREST убираем.
+    // Ищем по ученику, его паре и отправителю перевода. Символы синтаксиса фильтра PostgREST убираем.
     // В кавычках PostgREST сам снимает один уровень обратных слэшей, поэтому удваиваем их.
     const q = escapeLike(filters.q.replace(/[,()"\\]/g, " ").trim()).replace(/\\/g, "\\\\");
-    if (q) query = query.or(`full_name.ilike."%${q}%",payer_name.ilike."%${q}%"`);
+    if (q) query = query.or(`full_name.ilike."%${q}%",partner_name.ilike."%${q}%",payer_name.ilike."%${q}%"`);
   }
 
   const { data, error } = await query;
@@ -115,14 +130,30 @@ export async function listClasses(): Promise<{ id: string; name: string; grade: 
   return [...data].sort(compareClasses).map((c) => ({ ...c, name: formatClass(c.grade, c.letter) }));
 }
 
-export type Stats = { total: number; pending: number; verified: number; rejected: number; arrived: number };
+export type Stats = {
+  total: number;
+  pending: number;
+  verified: number;
+  rejected: number;
+  arrived: number;
+  pairs: number;
+  missing: number;
+  spectators: number;
+};
 
-export function computeStats(rows: Pick<RegistrationRow, "status" | "checkedInAt">[]): Stats {
-  const s: Stats = { total: 0, pending: 0, verified: 0, rejected: 0, arrived: 0 };
+export function computeStats(
+  rows: Pick<RegistrationRow, "status" | "checkedInAt" | "attendance" | "partnerId">[],
+): Stats {
+  const s: Stats = { total: 0, pending: 0, verified: 0, rejected: 0, arrived: 0, pairs: 0, missing: 0, spectators: 0 };
   for (const r of rows) {
     s.total++;
     s[r.status]++;
     if (r.checkedInAt) s.arrived++;
+    if (r.attendance === "spectator") s.spectators++;
+    else if (r.partnerId) s.pairs++;
+    else s.missing++;
   }
+  // Каждая пара — две заявки.
+  s.pairs = Math.floor(s.pairs / 2);
   return s;
 }

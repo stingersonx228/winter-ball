@@ -2,6 +2,7 @@
 
 import { FileArrowUpIcon, FilePdfIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Dictionary } from "@/i18n/dictionary";
 import { RECEIPT_ACCEPT, RECEIPT_MAX_BYTES, isReceiptMime } from "@/lib/receipt";
 
 const MAX_SIDE = 2000;
@@ -37,18 +38,23 @@ async function shrinkImage(file: File): Promise<File> {
   return new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified });
 }
 
-function formatSize(bytes: number): string {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} КБ` : `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+type Texts = Dictionary["form"]["receipt"];
+
+function formatSize(bytes: number, t: Texts): string {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} ${t.kb}`
+    : `${(bytes / 1024 / 1024).toFixed(1)} ${t.mb}`;
 }
 
 type Props = {
   file: File | null;
   onChange: (file: File | null) => void;
   error?: string;
+  texts: Texts;
 };
 
 // Поле квитанции. Файл хранится у родителя, чтобы пережить перемонтирование формы после ошибки.
-export function ReceiptInput({ file, onChange, error }: Props) {
+export function ReceiptInput({ file, onChange, error, texts: t }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -80,14 +86,14 @@ export function ReceiptInput({ file, onChange, error }: Props) {
     setLocalError(null);
     if (!picked) return;
     if (!isReceiptMime(picked.type)) {
-      reject("Нужна фотография (JPG, PNG, WEBP, HEIC) или PDF");
+      reject(t.badType);
       return;
     }
     setBusy(true);
     try {
       const ready = await shrinkImage(picked);
       if (ready.size > RECEIPT_MAX_BYTES) {
-        reject("Файл больше 4 МБ. Сделай снимок экрана квитанции или сожми PDF.");
+        reject(t.tooBig);
         return;
       }
       onChange(ready);
@@ -101,7 +107,7 @@ export function ReceiptInput({ file, onChange, error }: Props) {
   return (
     <div className="space-y-2">
       <span id="receipt-label" className="caps block text-champagne">
-        Квитанция об оплате
+        {t.label}
       </span>
 
       <input
@@ -130,19 +136,19 @@ export function ReceiptInput({ file, onChange, error }: Props) {
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm text-ivory">{file.name}</p>
-            <p className="mt-0.5 text-xs text-mist">{formatSize(file.size)}</p>
+            <p className="mt-0.5 text-xs text-mist">{formatSize(file.size, t)}</p>
           </div>
           <label
             htmlFor="receipt"
             className="caps link-line cursor-pointer py-2 text-mist transition-colors hover:text-champagne"
           >
-            Заменить
+            {t.replace}
           </label>
           <button
             type="button"
             onClick={() => onChange(null)}
             className="grid size-10 place-items-center text-mist transition-colors hover:text-champagne"
-            aria-label="Убрать квитанцию"
+            aria-label={t.remove}
           >
             <XIcon size={18} aria-hidden />
           </button>
@@ -156,11 +162,11 @@ export function ReceiptInput({ file, onChange, error }: Props) {
         >
           <FileArrowUpIcon size={26} weight="light" aria-hidden className="shrink-0 text-champagne" />
           <span className="text-sm leading-snug text-mist">
-            {busy ? "Готовим файл…" : (
+            {busy ? t.preparing : (
               <>
-                <span className="text-ivory">Выбери файл</span> или сделай фото
+                <span className="text-ivory">{t.choose}</span> {t.orPhoto}
                 <span id="receipt-hint" className="mt-0.5 block text-xs">
-                  JPG, PNG, HEIC или PDF до 4 МБ
+                  {t.hint}
                 </span>
               </>
             )}

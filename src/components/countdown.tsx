@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Dictionary } from "@/i18n/dictionary";
 
 function subscribe(onChange: () => void) {
   const id = window.setInterval(onChange, 1000);
@@ -13,14 +14,15 @@ const getServerSecond = () => null;
 
 function parts(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
-  return {
-    days: Math.floor(total / 86400),
-    hours: Math.floor((total % 86400) / 3600),
-    minutes: Math.floor((total % 3600) / 60),
-    seconds: total % 60,
-  };
+  return [
+    Math.floor(total / 86400),
+    Math.floor((total % 86400) / 3600),
+    Math.floor((total % 3600) / 60),
+    total % 60,
+  ];
 }
 
+// Русские формы: 1 день, 2 дня, 5 дней. В казахском все три формы одинаковые.
 function plural(n: number, forms: [string, string, string]) {
   const mod10 = n % 10;
   const mod100 = n % 100;
@@ -29,37 +31,32 @@ function plural(n: number, forms: [string, string, string]) {
   return forms[2];
 }
 
-export function Countdown({ target }: { target: string }) {
+export function Countdown({ target, texts }: { target: string; texts: Dictionary["countdown"] }) {
   const targetMs = new Date(target).getTime();
   const now = useSyncExternalStore(subscribe, getSecond, getServerSecond);
 
   // До гидрации время неизвестно: резервируем место, чтобы не прыгала вёрстка.
   if (now === null) return <div className="h-[62px]" aria-hidden />;
   if (now >= targetMs) {
-    return <p className="font-display text-2xl text-champagne italic">Бал уже начался</p>;
+    return <p className="font-display text-2xl text-champagne italic">{texts.started}</p>;
   }
 
-  const p = parts(targetMs - now);
-  const items: [number, [string, string, string]][] = [
-    [p.days, ["день", "дня", "дней"]],
-    [p.hours, ["час", "часа", "часов"]],
-    [p.minutes, ["минута", "минуты", "минут"]],
-    [p.seconds, ["секунда", "секунды", "секунд"]],
-  ];
+  const values = parts(targetMs - now);
 
   return (
-    <dl className="flex divide-x divide-champagne/25" aria-label="До начала бала">
-      {items.map(([value, forms], i) => (
-        <div key={i} className="px-4 text-center sm:px-6">
-          <dt className="sr-only">{forms[2]}</dt>
-          <dd className="font-display text-3xl font-light tabular-nums sm:text-4xl">
-            {String(value).padStart(2, "0")}
-          </dd>
-          <dd className="caps mt-1 text-[0.6rem] text-mist">
-            {plural(value, forms)}
-          </dd>
-        </div>
-      ))}
+    <dl className="flex divide-x divide-champagne/25" aria-label={texts.label}>
+      {values.map((value, i) => {
+        const forms = texts.units[i];
+        return (
+          <div key={i} className="px-4 text-center sm:px-6">
+            <dt className="sr-only">{forms[2]}</dt>
+            <dd className="marquee-type text-3xl font-medium tabular-nums sm:text-4xl">
+              {String(value).padStart(2, "0")}
+            </dd>
+            <dd className="caps mt-1.5 text-[0.6rem] text-mist">{plural(value, forms)}</dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }

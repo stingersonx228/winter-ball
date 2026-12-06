@@ -1,8 +1,9 @@
-// Типы схемы из supabase/migrations/20261126000000_init.sql.
+// Типы схемы из supabase/migrations (init … pairs).
 // После создания проекта можно перегенерировать: supabase gen types typescript --linked > src/lib/database.types.ts
 
 export type StaffRole = "admin" | "teacher";
 export type RegistrationStatus = "pending" | "verified" | "rejected";
+export type Attendance = "pair" | "spectator";
 
 export type Database = {
   public: {
@@ -85,6 +86,9 @@ export type Database = {
           partner_name: string | null;
           receipt_path: string | null;
           payer_name: string | null;
+          attendance: Attendance;
+          partner_class_id: string | null;
+          partner_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -106,6 +110,9 @@ export type Database = {
           partner_name?: string | null;
           receipt_path?: string | null;
           payer_name?: string | null;
+          attendance?: Attendance;
+          partner_class_id?: string | null;
+          partner_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -127,6 +134,9 @@ export type Database = {
           partner_name?: string | null;
           receipt_path?: string | null;
           payer_name?: string | null;
+          attendance?: Attendance;
+          partner_class_id?: string | null;
+          partner_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -136,6 +146,20 @@ export type Database = {
             columns: ["class_id"];
             isOneToOne: false;
             referencedRelation: "classes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "registrations_partner_class_id_fkey";
+            columns: ["partner_class_id"];
+            isOneToOne: false;
+            referencedRelation: "classes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "registrations_partner_id_fkey";
+            columns: ["partner_id"];
+            isOneToOne: true;
+            referencedRelation: "registrations";
             referencedColumns: ["id"];
           },
         ];
@@ -150,12 +174,17 @@ export type Database = {
           p_full_name: string;
           p_class_id: string;
           p_phone: string;
+          p_attendance: Attendance;
           p_partner_name: string | null;
+          p_partner_class_id: string | null;
           p_receipt_path: string;
-          p_payer_name: string;
+          p_payer_name?: string | null;
         };
-        Returns: string;
+        Returns: { id: string; partner_full_name: string | null }[];
       };
+      link_partners: { Args: { p_a: string; p_b: string }; Returns: undefined };
+      unlink_partner: { Args: { p_id: string }; Returns: undefined };
+      make_spectator: { Args: { p_id: string }; Returns: undefined };
       set_registration_status: {
         Args: { p_id: string; p_status: RegistrationStatus; p_reason?: string | null };
         Returns: undefined;

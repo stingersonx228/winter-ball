@@ -10,6 +10,11 @@ const messages: Record<string, string> = {
   already_checked_in: "Ученик уже отмечен на входе.",
   not_verified: "Заявка не подтверждена — пропустить нельзя.",
   not_paid: "Оплата не отмечена — пропустить нельзя.",
+  partner_required: "Укажите фамилию и имя пары.",
+  unknown_partner_class: "Укажите класс пары.",
+  partner_is_self: "Нельзя связать ученика с самим собой.",
+  unknown_attendance: "Выберите: пара или зритель.",
+  already_linked: "Один из учеников уже связан с парой. Сначала разорвите связь.",
 };
 
 export type ActionResult<T = undefined> =

@@ -2,82 +2,101 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
-import { rpcErrorMessage } from "@/lib/errors";
+import { getDictionary, type Dictionary } from "@/i18n/dictionary";
+import { getLocale } from "@/i18n/locale";
 import { normalizePhone } from "@/lib/phone";
 import { RECEIPT_MAX_BYTES, RECEIPT_TYPES, sniffReceiptMime } from "@/lib/receipt";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyTurnstile } from "@/lib/turnstile";
 
-export type RegisterField = "fullName" | "classId" | "phone" | "partnerName" | "payerName" | "receipt" | "consent";
+export type Attendance = "pair" | "spectator";
 
-type TextValues = Partial<Record<"fullName" | "classId" | "phone" | "partnerName" | "payerName", string>>;
+export type RegisterField =
+  | "fullName"
+  | "classId"
+  | "phone"
+  | "attendance"
+  | "partnerName"
+  | "partnerClassId"
+  | "receipt"
+  | "consent";
+
+type TextValues = Partial<Record<"fullName" | "classId" | "phone" | "partnerName" | "partnerClassId", string>>;
 
 export type RegisterState =
   | { status: "idle" }
-  | { status: "success"; fullName: string; partnerName: string | null }
+  | {
+      status: "success";
+      fullName: string;
+      attendance: Attendance;
+      partnerName: string | null;
+      // Пара уже зарегистрировалась и указала этого ученика: сайт их связал.
+      matchedPartner: string | null;
+    }
   | {
       status: "error";
       // Уникален для каждого ответа: клиент по нему перемонтирует форму и капчу.
       id: string;
       message?: string;
       fieldErrors?: Partial<Record<RegisterField, string>>;
-      values?: TextValues & { consent?: boolean; solo?: boolean };
+      values?: TextValues & { consent?: boolean; attendance?: Attendance };
     };
 
-const personName = z
-  .string()
-  .trim()
-  .transform((v) => v.replace(/\s+/g, " "))
-  .pipe(
-    z
-      .string()
-      .min(3, "Слишком коротко")
-      .max(120, "Слишком длинно")
-      .regex(/^[\p{L}][\p{L}' ’.-]*$/u, "Только буквы, пробелы и дефис")
-      .refine((v) => v.split(" ").length >= 2, "Укажи фамилию и имя"),
-  );
-
-const schema = z.object({
-  fullName: personName,
-  classId: z.uuid("Выбери класс"),
-  phone: z
-    .string()
-    .max(32, "Некорректный номер")
-    .transform((v, ctx) => {
-      const normalized = normalizePhone(v);
-      if (!normalized) {
-        ctx.addIssue({ code: "custom", message: "Некорректный номер" });
-        return z.NEVER;
-      }
-      return normalized;
-    }),
-  payerName: z
+function personName(e: Dictionary["errors"]) {
+  return z
     .string()
     .trim()
     .transform((v) => v.replace(/\s+/g, " "))
     .pipe(
       z
         .string()
-        .min(2, "Укажи имя отправителя перевода")
-        .max(120, "Слишком длинно")
-        .regex(/^[\p{L}][\p{L}' ’.-]*$/u, "Только буквы, пробелы, точка и дефис"),
-    ),
-  receipt: z
-    .instanceof(File, { error: "Приложи квитанцию об оплате" })
-    .refine((f) => f.size > 0, "Приложи квитанцию об оплате")
-    .refine((f) => f.size <= RECEIPT_MAX_BYTES, "Файл больше 4 МБ"),
-  consent: z.literal("on", { error: "Нужно согласие" }),
-  turnstileToken: z.string().min(1, "Подтверди, что ты не робот").max(2048),
-});
+        .min(3, e.tooShort)
+        .max(120, e.tooLong)
+        .regex(/^[\p{L}][\p{L}' ’.-]*$/u, e.lettersOnly)
+        .refine((v) => v.split(" ").length >= 2, e.needSurname),
+    );
+}
 
-// Пару проверяем отдельно, чтобы её ошибка показывалась вместе с остальными.
-function parsePartner(solo: boolean, value: string): { ok: true; name: string | null } | { ok: false; error: string } {
-  if (solo) return { ok: true, name: null };
-  if (!value.trim()) return { ok: false, error: "Укажи имя пары или отметь, что идёшь без пары" };
-  const parsed = personName.safeParse(value);
-  return parsed.success
-    ? { ok: true, name: parsed.data }
-    : { ok: false, error: parsed.error.issues[0]?.message ?? "Некорректное имя" };
+function buildSchema(e: Dictionary["errors"]) {
+  const name = personName(e);
+  const base = z.object({
+    fullName: name,
+    classId: z.uuid(e.chooseClass),
+    phone: z
+      .string()
+      .max(32, e.badPhone)
+      .transform((v, ctx) => {
+        const normalized = normalizePhone(v);
+        if (!normalized) {
+          ctx.addIssue({ code: "custom", message: e.badPhone });
+          return z.NEVER;
+        }
+        return normalized;
+      }),
+    receipt: z
+      .instanceof(File, { error: e.receiptRequired })
+      .refine((f) => f.size > 0, e.receiptRequired)
+      .refine((f) => f.size <= RECEIPT_MAX_BYTES, e.receiptTooBig),
+    consent: z.literal("on", { error: e.consent }),
+    turnstileToken: z.string().min(1, e.robot).max(2048),
+  });
+
+  return z.discriminatedUnion(
+    "attendance",
+    [
+      base.extend({
+        attendance: z.literal("pair"),
+        partnerName: z.string().trim().min(1, e.partnerRequired).pipe(name),
+        partnerClassId: z.uuid(e.partnerClass),
+      }),
+      base.extend({
+        attendance: z.literal("spectator"),
+        partnerName: z.any().transform(() => null),
+        partnerClassId: z.any().transform(() => null),
+      }),
+    ],
+    { error: e.chooseAttendance },
+  );
 }
 
 function clientIp(h: Headers): string | null {
@@ -90,14 +109,21 @@ export async function registerStudent(
   _prev: RegisterState,
   formData: FormData,
 ): Promise<RegisterState> {
+  const t = getDictionary(await getLocale());
+  const e = t.errors;
+  const rpcMessage = (code: string) => e.rpc[code] ?? e.generic;
+
   const receipt = formData.get("receipt");
+  const attendanceRaw = String(formData.get("attendance") ?? "");
+  const attendance: Attendance | undefined =
+    attendanceRaw === "pair" || attendanceRaw === "spectator" ? attendanceRaw : undefined;
   const raw = {
     fullName: String(formData.get("fullName") ?? ""),
     classId: String(formData.get("classId") ?? ""),
     phone: String(formData.get("phone") ?? ""),
-    solo: formData.get("solo") === "on",
+    attendance: attendanceRaw,
     partnerName: String(formData.get("partnerName") ?? ""),
-    payerName: String(formData.get("payerName") ?? ""),
+    partnerClassId: String(formData.get("partnerClassId") ?? ""),
     receipt: receipt instanceof File ? receipt : undefined,
     consent: formData.get("consent") ?? undefined,
     turnstileToken: String(formData.get("cf-turnstile-response") ?? ""),
@@ -106,9 +132,9 @@ export async function registerStudent(
     fullName: raw.fullName,
     classId: raw.classId,
     phone: raw.phone,
+    attendance,
     partnerName: raw.partnerName,
-    payerName: raw.payerName,
-    solo: raw.solo,
+    partnerClassId: raw.partnerClassId,
     consent: raw.consent === "on",
   };
   const fail = (extra: Omit<Extract<RegisterState, { status: "error" }>, "status" | "id" | "values">): RegisterState => ({
@@ -118,43 +144,43 @@ export async function registerStudent(
     ...extra,
   });
 
-  const parsed = schema.safeParse(raw);
-  const partner = parsePartner(raw.solo, raw.partnerName);
-  if (!parsed.success || !partner.ok) {
+  const parsed = buildSchema(e).safeParse(raw);
+  if (!parsed.success) {
     const fieldErrors: Partial<Record<RegisterField, string>> = {};
     let message: string | undefined;
-    for (const issue of parsed.error?.issues ?? []) {
+    for (const issue of parsed.error.issues) {
       const key = issue.path[0];
       if (key === "turnstileToken") message = issue.message;
       else if (typeof key === "string" && !(key in fieldErrors)) {
         fieldErrors[key as RegisterField] = issue.message;
       }
     }
-    if (!partner.ok) fieldErrors.partnerName = partner.error;
+    // Без выбора «пара или зритель» discriminatedUnion не проверяет остальные поля.
+    if (!attendance) fieldErrors.attendance = e.chooseAttendance;
     return fail({ fieldErrors, message });
   }
-  const data = { ...parsed.data, partnerName: partner.name };
+  const data = parsed.data;
   const supabase = createAdminClient();
 
   // Закрытая регистрация отсекается до капчи и загрузки файла: не гоняем мегабайты впустую.
   const settings = await supabase.from("settings").select("registration_open").eq("id", true).single();
   if (settings.error) {
     console.error("settings read failed", { message: settings.error.message });
-    return fail({ message: "Регистрация временно недоступна. Попробуй позже." });
+    return fail({ message: e.unavailable });
   }
   if (!settings.data.registration_open) {
-    return fail({ message: rpcErrorMessage({ message: "registration_closed" }) });
+    return fail({ message: rpcMessage("registration_closed") });
   }
 
   const bytes = new Uint8Array(await data.receipt.arrayBuffer());
   const mime = sniffReceiptMime(bytes);
   if (!mime) {
-    return fail({ fieldErrors: { receipt: "Нужна фотография (JPG, PNG, WEBP, HEIC) или PDF" } });
+    return fail({ fieldErrors: { receipt: e.receiptType } });
   }
 
   const ok = await verifyTurnstile(data.turnstileToken, clientIp(await headers()));
   if (!ok) {
-    return fail({ message: "Проверка на робота не прошла. Попробуй ещё раз." });
+    return fail({ message: e.robotFailed });
   }
 
   const path = `${crypto.randomUUID()}.${RECEIPT_TYPES[mime]}`;
@@ -163,32 +189,52 @@ export async function registerStudent(
     .upload(path, bytes, { contentType: mime, upsert: false, cacheControl: "private, max-age=0" });
   if (upload.error) {
     console.error("receipt upload failed", { message: upload.error.message });
-    return fail({ message: "Не получилось загрузить квитанцию. Попробуй ещё раз." });
+    return fail({ message: e.uploadFailed });
   }
 
-  const { error } = await supabase.rpc("register_student", {
-    p_full_name: data.fullName,
-    p_class_id: data.classId,
-    p_phone: data.phone,
-    p_partner_name: data.partnerName,
-    p_receipt_path: path,
-    p_payer_name: data.payerName,
-  });
+  const { data: result, error } = await supabase
+    .rpc("register_student", {
+      p_full_name: data.fullName,
+      p_class_id: data.classId,
+      p_phone: data.phone,
+      p_attendance: data.attendance,
+      p_partner_name: data.partnerName,
+      p_partner_class_id: data.partnerClassId,
+      p_receipt_path: path,
+    })
+    .single();
 
   if (error) {
     // Заявка не создана: квитанция без заявки никому не нужна.
     const cleanup = await supabase.storage.from("receipts").remove([path]);
     if (cleanup.error) console.error("receipt cleanup failed", { path, message: cleanup.error.message });
 
-    const message = rpcErrorMessage(error);
-    if (error.message === "duplicate_phone") return fail({ fieldErrors: { phone: message } });
-    if (error.message === "duplicate_name") return fail({ fieldErrors: { fullName: message } });
-    if (error.message === "unknown_class") return fail({ fieldErrors: { classId: message } });
-    if (error.message !== "registration_closed") {
-      console.error("register_student failed", { code: error.code, message: error.message });
+    const message = rpcMessage(error.message);
+    switch (error.message) {
+      case "duplicate_phone":
+        return fail({ fieldErrors: { phone: message } });
+      case "duplicate_name":
+        return fail({ fieldErrors: { fullName: message } });
+      case "unknown_class":
+        return fail({ fieldErrors: { classId: message } });
+      case "unknown_partner_class":
+        return fail({ fieldErrors: { partnerClassId: message } });
+      case "partner_required":
+      case "partner_is_self":
+        return fail({ fieldErrors: { partnerName: message } });
+      case "registration_closed":
+        return fail({ message });
+      default:
+        console.error("register_student failed", { code: error.code, message: error.message });
+        return fail({ message });
     }
-    return fail({ message });
   }
 
-  return { status: "success", fullName: data.fullName, partnerName: data.partnerName };
+  return {
+    status: "success",
+    fullName: data.fullName,
+    attendance: data.attendance,
+    partnerName: data.partnerName,
+    matchedPartner: result.partner_full_name,
+  };
 }

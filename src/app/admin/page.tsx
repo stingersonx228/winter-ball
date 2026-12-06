@@ -2,6 +2,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { computeStats, filtersSchema, listClasses, listRegistrations, signReceiptUrls } from "@/lib/admin-data";
+import { LinkCandidatesProvider } from "./link-candidates";
 import { RegistrationItem } from "./registration-item";
 
 export const metadata = { title: "Заявки" };
@@ -15,16 +16,29 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
     class: pick(raw.class),
     status: pick(raw.status),
     paid: pick(raw.paid),
+    pairing: pick(raw.pairing),
   });
 
-  const hasFilters = Boolean(filters.q || filters.class || filters.status);
+  const hasFilters = Boolean(filters.q || filters.class || filters.status || filters.paid || filters.pairing);
   const [rows, all, classes] = await Promise.all([
     listRegistrations(filters),
     hasFilters ? listRegistrations() : null,
     staff.role === "admin" ? listClasses() : Promise.resolve([]),
   ]);
-  const stats = computeStats(all ?? rows);
+  const everyone = all ?? rows;
+  const stats = computeStats(everyone);
   const receiptUrls = await signReceiptUrls(rows);
+  const isAdmin = staff.role === "admin";
+  // Кого можно связать вручную: все, у кого ещё нет пары.
+  const candidates = isAdmin
+    ? everyone
+        .filter((r) => !r.partnerId)
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, "ru"))
+        .map((r) => ({
+          id: r.id,
+          label: `${r.fullName}, ${r.className}${r.attendance === "spectator" ? " · зритель" : r.partnerName ? ` · указал(а): ${r.partnerName}` : ""}`,
+        }))
+    : [];
 
   const exportParams = new URLSearchParams();
   for (const [k, v] of Object.entries(filters)) if (v) exportParams.set(k, v);
@@ -37,7 +51,8 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
             Заявки{staff.role === "teacher" && staff.className ? ` · ${staff.className}` : ""}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Сверьте квитанцию и имя отправителя с выпиской, затем подтвердите оплату или отклоните заявку.
+            Проверьте чек: сумма 3000 ₸, дата и получатель из родительского комитета. Затем подтвердите оплату или
+            отклоните заявку. Заявки с пометкой «Пара не найдена» свяжите вручную или переведите в зрители.
           </p>
         </div>
         <a
@@ -48,12 +63,15 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
         </a>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {[
           ["Всего", stats.total],
           ["Ждут проверки", stats.pending],
           ["Оплата подтверждена", stats.verified],
           ["Отклонено", stats.rejected],
+          ["Пар связано", stats.pairs],
+          ["Пара не найдена", stats.missing],
+          ["Зрителей", stats.spectators],
           ["Пришло", stats.arrived],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-line bg-white px-4 py-3">
@@ -65,7 +83,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
 
       <Form action="/admin" className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-3">
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
-          Поиск по ФИО или отправителю
+          Поиск по ФИО ученика или пары
           <input
             name="q"
             defaultValue={filters.q}
@@ -104,6 +122,19 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
             <option value="rejected">Отклонена</option>
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Участие
+          <select
+            name="pairing"
+            defaultValue={filters.pairing ?? ""}
+            className="h-10 rounded-lg border border-line bg-white px-2 text-sm text-ink"
+          >
+            <option value="">Все</option>
+            <option value="matched">Пара связана</option>
+            <option value="missing">Пара не найдена</option>
+            <option value="spectator">Зрители</option>
+          </select>
+        </label>
         <button className="h-10 rounded-lg bg-night-900 px-4 text-sm font-semibold text-white hover:bg-night-800">
           Показать
         </button>
@@ -119,16 +150,19 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
           {hasFilters ? "По этим фильтрам заявок нет." : "Заявок пока нет."}
         </div>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
-          {rows.map((r) => (
-            <RegistrationItem
-              key={r.id}
-              row={r}
-              receiptUrl={r.receiptPath ? (receiptUrls.get(r.receiptPath) ?? null) : null}
-              canDelete={staff.role === "admin"}
-            />
-          ))}
-        </ul>
+        <LinkCandidatesProvider candidates={candidates}>
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+            {rows.map((r) => (
+              <RegistrationItem
+                key={r.id}
+                row={r}
+                receiptUrl={r.receiptPath ? (receiptUrls.get(r.receiptPath) ?? null) : null}
+                canDelete={isAdmin}
+                canManagePairs={isAdmin}
+              />
+            ))}
+          </ul>
+        </LinkCandidatesProvider>
       )}
     </div>
   );

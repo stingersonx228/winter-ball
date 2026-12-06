@@ -16,7 +16,8 @@ declare global {
 
 // Виджет Cloudflare Turnstile. Токен попадает в форму скрытым полем cf-turnstile-response.
 // Токен одноразовый: чтобы получить новый, перемонтируй компонент (key у формы).
-export function Turnstile({ siteKey }: { siteKey: string }) {
+// Казахского в Turnstile нет, поэтому сам виджет всегда на русском.
+export function Turnstile({ siteKey, failedText }: { siteKey: string; failedText: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   const [ready, setReady] = useState(
@@ -57,9 +58,7 @@ export function Turnstile({ siteKey }: { siteKey: string }) {
       />
       <div ref={ref} className="min-h-[65px]" />
       {failed ? (
-        <p className="text-sm text-red-300">
-          Не загрузилась проверка на робота. Обнови страницу или отключи блокировщик рекламы.
-        </p>
+        <p className="text-sm text-red-300">{failedText}</p>
       ) : null}
     </>
   );

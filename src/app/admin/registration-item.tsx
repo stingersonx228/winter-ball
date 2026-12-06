@@ -5,26 +5,32 @@ import type { RegistrationRow } from "@/lib/admin-data";
 import type { ActionResult } from "@/lib/errors";
 import { LocalTime } from "@/components/local-time";
 import { formatPhone } from "@/lib/format";
-import { deleteRegistration, setRegistrationStatus } from "./actions";
+import { deleteRegistration, linkPartners, makeSpectator, setRegistrationStatus, unlinkPartner } from "./actions";
 import { StatusBadge } from "./badges";
+import { useLinkCandidates } from "./link-candidates";
 
 const btn =
   "h-9 rounded-lg px-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
 
-// Карточка заявки для казначея: квитанция, имя отправителя и решение по оплате.
+// Карточка заявки для казначея: чек, пара и решение по оплате.
 export function RegistrationItem({
   row,
   receiptUrl,
   canDelete,
+  canManagePairs,
 }: {
   row: RegistrationRow;
   receiptUrl: string | null;
   canDelete: boolean;
+  canManagePairs: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [linking, setLinking] = useState(false);
+  const [linkTo, setLinkTo] = useState("");
+  const candidates = useLinkCandidates();
 
   const run = (fn: () => Promise<ActionResult<unknown>>, onOk?: () => void) => {
     setError(null);
@@ -46,6 +52,7 @@ export function RegistrationItem({
             {row.className}
           </span>
           <StatusBadge status={row.status} />
+          <PairingBadge row={row} />
           {row.checkedInAt ? (
             <span className="inline-flex rounded-full bg-night-900 px-2 py-0.5 text-xs font-medium text-white">
               Пришёл
@@ -53,7 +60,14 @@ export function RegistrationItem({
           ) : null}
         </div>
         <p className="mt-1 text-sm text-ink">
-          <span className="text-muted">Отправитель:</span> {row.payerName ?? "не указан"}
+          {row.attendance === "spectator" ? (
+            <span className="text-muted">Зритель</span>
+          ) : (
+            <>
+              <span className="text-muted">Пара:</span> {row.partnerName}
+              {row.partnerClassName ? <span className="text-muted">, {row.partnerClassName}</span> : null}
+            </>
+          )}
           <span className="mx-2 text-muted">·</span>
           {receiptUrl ? (
             <a
@@ -62,15 +76,19 @@ export function RegistrationItem({
               rel="noopener noreferrer"
               className="font-medium text-sky-700 underline-offset-2 hover:underline"
             >
-              Открыть квитанцию
+              Открыть чек
             </a>
           ) : (
-            <span className="text-muted">{row.receiptPath ? "Квитанция недоступна" : "Без квитанции"}</span>
+            <span className="text-muted">{row.receiptPath ? "Чек недоступен" : "Без чека"}</span>
           )}
         </p>
         <p className="mt-1 text-sm text-muted">
-          {row.partnerName ? `Пара: ${row.partnerName}` : "Без пары"}
-          <span className="mx-2">·</span>
+          {row.payerName ? (
+            <>
+              Отправитель: {row.payerName}
+              <span className="mx-2">·</span>
+            </>
+          ) : null}
           <a href={`tel:${row.phone}`} className="hover:text-ink">
             {formatPhone(row.phone)}
           </a>
@@ -87,7 +105,47 @@ export function RegistrationItem({
         ) : null}
       </div>
 
-      {rejecting ? (
+      {linking ? (
+        <form
+          className="flex w-full flex-wrap items-center gap-2 md:w-auto"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(
+              () => linkPartners({ a: row.id, b: linkTo }),
+              () => {
+                setLinking(false);
+                setLinkTo("");
+              },
+            );
+          }}
+        >
+          <select
+            autoFocus
+            required
+            value={linkTo}
+            onChange={(e) => setLinkTo(e.target.value)}
+            aria-label={`Пара для ${row.fullName}`}
+            className="h-9 max-w-72 min-w-56 flex-1 rounded-lg border border-line bg-white px-2 text-sm outline-none focus:border-ice-500"
+          >
+            <option value="" disabled>
+              Выберите ученика без пары
+            </option>
+            {candidates
+              .filter((c) => c.id !== row.id)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+          </select>
+          <button disabled={pending || !linkTo} className={`${btn} bg-night-900 text-white hover:bg-night-800`}>
+            Связать
+          </button>
+          <button type="button" onClick={() => setLinking(false)} className={`${btn} text-muted hover:bg-frost-50`}>
+            Отмена
+          </button>
+        </form>
+      ) : rejecting ? (
         <form
           className="flex w-full flex-wrap items-center gap-2 md:w-auto"
           onSubmit={(e) => {
@@ -147,6 +205,37 @@ export function RegistrationItem({
               {row.status === "verified" ? "Снять подтверждение" : "Вернуть на проверку"}
             </button>
           )}
+          {canManagePairs && !row.partnerId ? (
+            <button
+              disabled={pending}
+              onClick={() => setLinking(true)}
+              className={`${btn} border border-line bg-white hover:bg-frost-50`}
+            >
+              Связать с парой
+            </button>
+          ) : null}
+          {canManagePairs && row.partnerId ? (
+            <button
+              disabled={pending}
+              onClick={() => {
+                if (window.confirm(`Разорвать пару «${row.fullName} и ${row.partnerName}»?`)) {
+                  run(() => unlinkPartner(row.id));
+                }
+              }}
+              className={`${btn} border border-line bg-white hover:bg-frost-50`}
+            >
+              Разорвать пару
+            </button>
+          ) : null}
+          {canManagePairs && row.attendance === "pair" && !row.partnerId ? (
+            <button
+              disabled={pending}
+              onClick={() => run(() => makeSpectator(row.id))}
+              className={`${btn} border border-line bg-white hover:bg-frost-50`}
+            >
+              В зрители
+            </button>
+          ) : null}
           {canDelete ? (
             <button
               disabled={pending}
@@ -164,5 +253,24 @@ export function RegistrationItem({
         </div>
       )}
     </li>
+  );
+}
+
+function PairingBadge({ row }: { row: RegistrationRow }) {
+  if (row.attendance === "spectator") {
+    return (
+      <span className="inline-flex rounded-full bg-frost-50 px-2 py-0.5 text-xs font-medium text-muted ring-1 ring-inset ring-line">
+        Зритель
+      </span>
+    );
+  }
+  return row.partnerId ? (
+    <span className="inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-inset ring-sky-200">
+      Пара связана
+    </span>
+  ) : (
+    <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-800 ring-1 ring-inset ring-orange-200">
+      Пара не найдена
+    </span>
   );
 }

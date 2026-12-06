@@ -65,6 +65,48 @@ export async function setCheckedIn(
   return done({ checkedInAt: data ?? null });
 }
 
+// ---------------------------------------------------------------------------
+// Пары (только админ): связать вручную, разорвать связь, перевести в зрители
+// ---------------------------------------------------------------------------
+const linkInput = z.object({ a: idSchema, b: idSchema });
+
+export async function linkPartners(input: z.input<typeof linkInput>): Promise<ActionResult> {
+  const parsed = linkInput.safeParse(input);
+  if (!parsed.success) return fail("Некорректные данные");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") return fail("Связывать пары может только админ.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("link_partners", { p_a: parsed.data.a, p_b: parsed.data.b });
+  if (error) return fail(rpcErrorMessage(error));
+  refreshAdmin();
+  return done(undefined);
+}
+
+export async function unlinkPartner(id: string): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return fail("Некорректные данные");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") return fail("Разрывать пары может только админ.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("unlink_partner", { p_id: id });
+  if (error) return fail(rpcErrorMessage(error));
+  refreshAdmin();
+  return done(undefined);
+}
+
+export async function makeSpectator(id: string): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return fail("Некорректные данные");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") return fail("Менять участие может только админ.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("make_spectator", { p_id: id });
+  if (error) return fail(rpcErrorMessage(error));
+  refreshAdmin();
+  return done(undefined);
+}
+
 export async function deleteRegistration(id: string): Promise<ActionResult> {
   if (!idSchema.safeParse(id).success) return fail("Некорректные данные");
   const staff = await currentStaff();

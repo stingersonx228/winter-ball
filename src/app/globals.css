@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  /* Cormorant: типографика бальных приглашений. Manrope: текст и интерфейс. */
+  /* Cormorant: типографика бальных приглашений. Oswald: афиша Hollywood Glam. Manrope: текст и интерфейс. */
   --font-display: var(--font-cormorant), "Times New Roman", serif;
+  --font-marquee: var(--font-oswald), "Arial Narrow", sans-serif;
   --font-sans: var(--font-manrope), system-ui, sans-serif;
 
   /* Ночь: основа лендинга. Золото шампанского: единственный акцент. */
@@ -21,14 +22,17 @@
   --color-gold-400: #d9b56c;
   --color-gold-500: #b8913f;
 
-  /* Лендинг: полночь, иней и шампанское как единственный акцент. */
-  --color-midnight: #0b1426;
-  --color-midnight-soft: #13203a;
-  --color-ivory: #eef0f3;
-  --color-champagne: #d6bf8e;
-  --color-champagne-deep: #85672f;
-  --color-mist: #9ba7bb;
-  --color-pewter: #556075;
+  /* Лендинг, Hollywood Glam: тёмно-синий, шампань и золото, бордо и изумруд как редкие акценты. */
+  --color-midnight: #0c1a31;
+  --color-midnight-soft: #152a4b;
+  --color-navy: #1b355a;
+  --color-ivory: #f5f0e7;
+  --color-champagne: #e9c98f;
+  --color-champagne-deep: #8a6a2e;
+  --color-burgundy: #6e1b2b;
+  --color-emerald: #0f5545;
+  --color-mist: #a4aec0;
+  --color-pewter: #5a6377;
 
   /* Админка */
   --color-paper: #f7f8fb;
@@ -175,12 +179,75 @@ body {
     --ink: var(--color-midnight);
   }
 
+  .ornament-ball[data-finish="ruby"] {
+    --b1: #c5475e;
+    --b2: #6e1b2b;
+    --b3: #2a0810;
+    --rim: rgb(233 201 143 / 0.45);
+    --ink: var(--color-champagne);
+  }
+
+  .ornament-ball[data-finish="emerald"] {
+    --b1: #3f9c82;
+    --b2: #0f5545;
+    --b3: #04211a;
+    --rim: rgb(233 201 143 / 0.45);
+    --ink: var(--color-champagne);
+  }
+
   .ornament-ball[data-finish="frost"] {
     --b1: #ffffff;
     --b2: #e8ebf0;
     --b3: #aab3c3;
     --rim: rgb(185 151 90 / 0.6);
     --ink: var(--color-champagne-deep);
+  }
+
+  /* Афишный заголовок: узкий жирный капс, как на карусели с дресс-кодом */
+  .marquee-type {
+    font-family: var(--font-marquee);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  /* Золото с бликом: градиент шампани, как в «Hollywood Glam» на афише */
+  .text-gold {
+    background: linear-gradient(100deg, #fff1d3 0%, #f1d39c 30%, #dcaa5e 55%, #f7e2b6 75%, #c9954a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Огни афиши: две гирлянды лампочек по рамке мигают по очереди */
+  .marquee-lights {
+    --gap: 26px;
+    --bulb: rgb(250 226 178 / 0.9);
+    pointer-events: none;
+  }
+
+  .marquee-lights::before,
+  .marquee-lights::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --dot: radial-gradient(circle, var(--bulb) 0 1.6px, rgb(250 226 178 / 0.25) 2.2px, transparent 3.2px);
+    background:
+      var(--dot) 0 0 / var(--gap) 8px repeat-x,
+      var(--dot) 0 100% / var(--gap) 8px repeat-x,
+      var(--dot) 0 0 / 8px var(--gap) repeat-y,
+      var(--dot) 100% 0 / 8px var(--gap) repeat-y;
+    animation: marquee-blink 1.6s steps(1, end) infinite;
+  }
+
+  .marquee-lights::after {
+    background-position:
+      calc(var(--gap) / 2) 0,
+      calc(var(--gap) / 2) 100%,
+      0 calc(var(--gap) / 2),
+      100% calc(var(--gap) / 2);
+    animation-delay: -0.8s;
   }
 
   /* Подпись капителью: разреженный мелкий капс */
@@ -282,6 +349,16 @@ body {
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes marquee-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
   }
 }
 

@@ -3,8 +3,9 @@ import type { CSSProperties, ReactNode } from "react";
 // Ёлочный шар на нити. Вся отрисовка и анимация в CSS (globals.css, .ornament*).
 // Корень не вращается: он служит зоной наведения, поэтому шар не «убегает» из-под курсора.
 
-// glass: полночный, gold: шампанское, mirror: серебро, frost: иней с золотым ободком.
-export type OrnamentFinish = "glass" | "mirror" | "gold" | "frost";
+// glass: полночный, gold: шампанское, mirror: серебро, frost: иней с золотым ободком,
+// ruby: бордо, emerald: изумруд (цвета дресс-кода Hollywood Glam).
+export type OrnamentFinish = "glass" | "mirror" | "gold" | "frost" | "ruby" | "emerald";
 
 type OrnamentProps = {
   finish: OrnamentFinish;
