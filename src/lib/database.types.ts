@@ -177,7 +177,7 @@ export type Database = {
           p_attendance: Attendance;
           p_partner_name: string | null;
           p_partner_class_id: string | null;
-          p_receipt_path: string;
+          p_receipt_path: string | null;
           p_payer_name?: string | null;
         };
         Returns: { id: string; partner_full_name: string | null }[];

@@ -73,10 +73,11 @@ function buildSchema(e: Dictionary["errors"]) {
         }
         return normalized;
       }),
+    // Чек необязателен: пустое поле файла приходит как undefined.
     receipt: z
-      .instanceof(File, { error: e.receiptRequired })
-      .refine((f) => f.size > 0, e.receiptRequired)
-      .refine((f) => f.size <= RECEIPT_MAX_BYTES, e.receiptTooBig),
+      .instanceof(File)
+      .refine((f) => f.size <= RECEIPT_MAX_BYTES, e.receiptTooBig)
+      .optional(),
     consent: z.literal("on", { error: e.consent }),
     turnstileToken: z.string().min(1, e.robot).max(2048),
   });
@@ -124,7 +125,7 @@ export async function registerStudent(
     attendance: attendanceRaw,
     partnerName: String(formData.get("partnerName") ?? ""),
     partnerClassId: String(formData.get("partnerClassId") ?? ""),
-    receipt: receipt instanceof File ? receipt : undefined,
+    receipt: receipt instanceof File && receipt.size > 0 ? receipt : undefined,
     consent: formData.get("consent") ?? undefined,
     turnstileToken: String(formData.get("cf-turnstile-response") ?? ""),
   };
@@ -172,10 +173,14 @@ export async function registerStudent(
     return fail({ message: rpcMessage("registration_closed") });
   }
 
-  const bytes = new Uint8Array(await data.receipt.arrayBuffer());
-  const mime = sniffReceiptMime(bytes);
-  if (!mime) {
-    return fail({ fieldErrors: { receipt: e.receiptType } });
+  let receiptFile: { bytes: Uint8Array; mime: keyof typeof RECEIPT_TYPES } | null = null;
+  if (data.receipt) {
+    const bytes = new Uint8Array(await data.receipt.arrayBuffer());
+    const mime = sniffReceiptMime(bytes);
+    if (!mime) {
+      return fail({ fieldErrors: { receipt: e.receiptType } });
+    }
+    receiptFile = { bytes, mime };
   }
 
   const ok = await verifyTurnstile(data.turnstileToken, clientIp(await headers()));
@@ -183,13 +188,16 @@ export async function registerStudent(
     return fail({ message: e.robotFailed });
   }
 
-  const path = `${crypto.randomUUID()}.${RECEIPT_TYPES[mime]}`;
-  const upload = await supabase.storage
-    .from("receipts")
-    .upload(path, bytes, { contentType: mime, upsert: false, cacheControl: "private, max-age=0" });
-  if (upload.error) {
-    console.error("receipt upload failed", { message: upload.error.message });
-    return fail({ message: e.uploadFailed });
+  let path: string | null = null;
+  if (receiptFile) {
+    path = `${crypto.randomUUID()}.${RECEIPT_TYPES[receiptFile.mime]}`;
+    const upload = await supabase.storage
+      .from("receipts")
+      .upload(path, receiptFile.bytes, { contentType: receiptFile.mime, upsert: false, cacheControl: "private, max-age=0" });
+    if (upload.error) {
+      console.error("receipt upload failed", { message: upload.error.message });
+      return fail({ message: e.uploadFailed });
+    }
   }
 
   const { data: result, error } = await supabase
@@ -206,8 +214,10 @@ export async function registerStudent(
 
   if (error) {
     // Заявка не создана: квитанция без заявки никому не нужна.
-    const cleanup = await supabase.storage.from("receipts").remove([path]);
-    if (cleanup.error) console.error("receipt cleanup failed", { path, message: cleanup.error.message });
+    if (path) {
+      const cleanup = await supabase.storage.from("receipts").remove([path]);
+      if (cleanup.error) console.error("receipt cleanup failed", { path, message: cleanup.error.message });
+    }
 
     const message = rpcMessage(error.message);
     switch (error.message) {
