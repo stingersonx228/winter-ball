@@ -4,6 +4,7 @@ import { MotionRoot } from "@/components/motion-root";
 import { DressCodeScene } from "@/components/scenes/dress-code-scene";
 import { HeroScene } from "@/components/scenes/hero-scene";
 import { KineticHeading, ScrollReveal } from "@/components/scenes/scroll-reveal";
+import { StatementsSection } from "@/components/scenes/statements-section";
 import { StepsScene } from "@/components/scenes/steps-scene";
 import { getDictionary } from "@/i18n/dictionary";
 import { getLocale } from "@/i18n/locale";
@@ -59,6 +60,8 @@ export default async function Home() {
         />
 
         <main>
+          <StatementsSection statements={t.hero.statements} />
+
           {details.length > 0 ? (
             <section aria-labelledby="details" className="bg-ivory px-6 py-24 sm:px-10 sm:py-32">
               <ScrollReveal className="mx-auto max-w-3xl">
@@ -178,8 +181,8 @@ export default async function Home() {
             </div>
             <div className="caps mt-10 flex flex-col items-center gap-4 text-mist sm:flex-row sm:justify-between">
               <p>{event.theme ? `${event.title} · ${event.theme}` : event.title}</p>
-              <a href="/login" className="link-line inline-block py-2 transition-colors hover:text-champagne sm:hidden">
-                {t.nav.organizers}
+              <a href="/login" className="inline-flex min-h-11 items-center px-2 transition-colors hover:text-champagne sm:hidden">
+                <span className="link-line">{t.nav.organizers}</span>
               </a>
               {event.contacts.length > 0 ? (
                 <ul className="flex flex-wrap justify-center gap-x-8 gap-y-2">
@@ -187,11 +190,11 @@ export default async function Home() {
                     <li key={c.href}>
                       <a
                         href={c.href}
-                        className="link-line inline-block py-2 transition-colors hover:text-champagne"
+                        className="inline-flex min-h-11 items-center transition-colors hover:text-champagne"
                         rel="noopener noreferrer"
                         target="_blank"
                       >
-                        {c.label}
+                        <span className="link-line">{c.label}</span>
                       </a>
                     </li>
                   ))}

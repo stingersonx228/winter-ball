@@ -220,7 +220,7 @@ body {
     color: transparent;
   }
 
-  /* Огни афиши: две гирлянды лампочек по рамке мигают по очереди */
+  /* Огни афиши: ровная гирлянда лампочек по рамке, без мигания */
   .marquee-lights {
     --gap: 26px;
     --bulb: rgb(250 226 178 / 0.9);
@@ -238,7 +238,6 @@ body {
       var(--dot) 0 100% / var(--gap) 8px repeat-x,
       var(--dot) 0 0 / 8px var(--gap) repeat-y,
       var(--dot) 100% 0 / 8px var(--gap) repeat-y;
-    animation: marquee-blink 1.6s steps(1, end) infinite;
   }
 
   .marquee-lights::after {
@@ -247,7 +246,7 @@ body {
       calc(var(--gap) / 2) 100%,
       0 calc(var(--gap) / 2),
       100% calc(var(--gap) / 2);
-    animation-delay: -0.8s;
+    opacity: 0.45;
   }
 
   /* Подпись капителью: разреженный мелкий капс */
@@ -349,16 +348,6 @@ body {
   }
   to {
     transform: translateY(0);
-  }
-}
-
-@keyframes marquee-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
   }
 }
 

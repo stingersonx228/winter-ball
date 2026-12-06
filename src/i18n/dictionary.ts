@@ -18,7 +18,7 @@ const ru = {
   meta: {
     description: "Регистрация 9–11 классов на Winter Ball 2026: Hollywood Glam. 19 декабря, Aziza Grand Hall.",
   },
-  nav: { home: "Winter Ball 2026", organizers: "Организаторам" },
+  nav: { home: "Winter Ball 2026", organizers: "Организаторам", label: "Главная навигация" },
   hero: {
     eyebrow: "Приглашение · 9–11 классы",
     tagline: "Один вечер голливудского шика: красная дорожка, свет софитов и танец, который запомнится.",
@@ -34,7 +34,7 @@ const ru = {
       },
       {
         title: "Пригласи на танец",
-        note: "Приходи парой, чтобы танцевать, или зрителем, чтобы смотреть и болеть за своих.",
+        note: "Приходи парой, чтобы танцевать, или зрителем, чтобы смотреть и наслаждаться.",
       },
       {
         title: "Стань звездой вечера",
@@ -123,7 +123,7 @@ const ru = {
     pair: "Парой",
     pairNote: "Танцуем вместе",
     spectator: "Зрителем",
-    spectatorNote: "Смотрю и болею за своих",
+    spectatorNote: "Смотрю и наслаждаюсь",
     partnerName: "Фамилия и имя пары",
     partnerNamePlaceholder: "Нурлан Айгерим",
     partnerClass: "Класс пары",
@@ -206,7 +206,7 @@ const kk: Dictionary = {
   meta: {
     description: "9–11 сынып оқушыларын Winter Ball 2026: Hollywood Glam кешіне тіркеу. 19 желтоқсан, Aziza Grand Hall.",
   },
-  nav: { home: "Winter Ball 2026", organizers: "Ұйымдастырушыларға" },
+  nav: { home: "Winter Ball 2026", organizers: "Ұйымдастырушыларға", label: "Негізгі навигация" },
   hero: {
     eyebrow: "Шақыру · 9–11 сыныптар",
     tagline: "Голливуд сәніндегі бір кеш: қызыл кілем, прожектор жарығы және есте қалатын би.",
@@ -222,7 +222,7 @@ const kk: Dictionary = {
       },
       {
         title: "Биге шақыр",
-        note: "Билеу үшін жұбыңмен кел немесе өз адамдарыңды қолдау үшін көрермен болып кел.",
+        note: "Билеу үшін жұбыңмен кел немесе тамашалап, ләззат алу үшін көрермен болып кел.",
       },
       {
         title: "Кештің жұлдызы бол",
@@ -311,7 +311,7 @@ const kk: Dictionary = {
     pair: "Жұппен",
     pairNote: "Бірге билейміз",
     spectator: "Көрермен",
-    spectatorNote: "Тамашалап, өз адамдарымды қолдаймын",
+    spectatorNote: "Тамашалап, ләззат аламын",
     partnerName: "Жұбыңның тегі мен аты",
     partnerNamePlaceholder: "Нурлан Айгерим",
     partnerClass: "Жұбыңның сыныбы",

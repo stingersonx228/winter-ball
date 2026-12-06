@@ -48,7 +48,7 @@ export function Countdown({ target, texts }: { target: string; texts: Dictionary
       {values.map((value, i) => {
         const forms = texts.units[i];
         return (
-          <div key={i} className="px-4 text-center sm:px-6">
+          <div key={i} className="px-3 text-center min-[380px]:px-4 sm:px-6">
             <dt className="sr-only">{forms[2]}</dt>
             <dd className="marquee-type text-3xl font-medium tabular-nums sm:text-4xl">
               {String(value).padStart(2, "0")}
