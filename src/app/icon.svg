@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="ball" cx="38%" cy="34%" r="70%">
+      <stop offset="0" stop-color="#d8566b"/>
+      <stop offset="0.45" stop-color="#8e2238"/>
+      <stop offset="1" stop-color="#4a0f1c"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b8863f"/>
+      <stop offset="0.5" stop-color="#f4dca6"/>
+      <stop offset="1" stop-color="#a87634"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0c1a31"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="11" fill="none" stroke="#e9c98f" stroke-opacity="0.35"/>
+  <path d="M32 4v8" stroke="#e9c98f" stroke-opacity="0.7" stroke-width="1.5"/>
+  <rect x="26.5" y="11" width="11" height="6" rx="1.5" fill="url(#gold)"/>
+  <circle cx="32" cy="36" r="19" fill="url(#ball)"/>
+  <ellipse cx="25.5" cy="28.5" rx="5" ry="3.2" fill="#fff" fill-opacity="0.35" transform="rotate(-35 25.5 28.5)"/>
+  <path d="M14.5 39.5c6 4 29 4 35 0" fill="none" stroke="#e9c98f" stroke-opacity="0.75" stroke-width="1.6"/>
+</svg>
