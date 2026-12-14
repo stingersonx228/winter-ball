@@ -157,3 +157,66 @@ export function computeStats(
   s.pairs = Math.floor(s.pairs / 2);
   return s;
 }
+
+// ---------------------------------------------------------------------------
+// Дефиле
+// ---------------------------------------------------------------------------
+export type RunwayRow = {
+  id: string;
+  fullName: string;
+  className: string;
+  grade: number;
+  letter: string;
+  phone: string;
+  look: string | null;
+  createdAt: string;
+  // Её заявка на бал, если нашлась (по телефону или ФИО и классу).
+  ball: { attendance: "pair" | "spectator"; partnerName: string | null; linked: boolean } | null;
+};
+
+// Ключ для сравнения ФИО: как name_match_key в базе (регистр, ё, казахские буквы, порядок слов).
+function nameKey(value: string): string {
+  const folded = value
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[әғқңөұүһі]/g, (c) => "агкноуухи"["әғқңөұүһі".indexOf(c)]);
+  return folded.split(/[^\p{L}]+/u).filter(Boolean).sort().join(" ");
+}
+
+// Список дефиле читает только админ (RLS). Заявки на бал подтягиваются, чтобы видеть, кто ещё не зарегистрирован.
+export async function listRunway(): Promise<RunwayRow[]> {
+  const supabase = await createClient();
+  const [entries, regs] = await Promise.all([
+    supabase
+      .from("runway_entries")
+      .select("id, full_name, class_id, phone, look, registration_id, created_at, classes(grade, letter)")
+      .order("created_at", { ascending: true }),
+    supabase.from("registrations").select("id, full_name, class_id, phone, attendance, partner_name, partner_id"),
+  ]);
+  if (entries.error) throw new Error(`Не удалось загрузить дефиле: ${entries.error.message}`);
+  if (regs.error) throw new Error(`Не удалось загрузить заявки: ${regs.error.message}`);
+
+  const byId = new Map(regs.data.map((r) => [r.id, r]));
+  const byPhone = new Map(regs.data.map((r) => [r.phone, r]));
+  const byName = new Map(regs.data.map((r) => [`${r.class_id}|${nameKey(r.full_name)}`, r]));
+
+  return entries.data.map((e) => {
+    const reg =
+      (e.registration_id ? byId.get(e.registration_id) : undefined) ??
+      byPhone.get(e.phone) ??
+      byName.get(`${e.class_id}|${nameKey(e.full_name)}`);
+    return {
+      id: e.id,
+      fullName: e.full_name,
+      className: e.classes ? formatClass(e.classes.grade, e.classes.letter) : "—",
+      grade: e.classes?.grade ?? 0,
+      letter: e.classes?.letter ?? "",
+      phone: e.phone,
+      look: e.look,
+      createdAt: e.created_at,
+      ball: reg
+        ? { attendance: reg.attendance, partnerName: reg.partner_name, linked: Boolean(reg.partner_id) }
+        : null,
+    };
+  });
+}

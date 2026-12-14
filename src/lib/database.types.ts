@@ -18,22 +18,73 @@ export type Database = {
         Row: {
           id: boolean;
           registration_open: boolean;
+          runway_open: boolean;
           updated_at: string;
           updated_by: string | null;
         };
         Insert: {
           id?: boolean;
           registration_open?: boolean;
+          runway_open?: boolean;
           updated_at?: string;
           updated_by?: string | null;
         };
         Update: {
           id?: boolean;
           registration_open?: boolean;
+          runway_open?: boolean;
           updated_at?: string;
           updated_by?: string | null;
         };
         Relationships: [];
+      };
+      runway_entries: {
+        Row: {
+          id: string;
+          full_name: string;
+          full_name_key: string;
+          class_id: string;
+          phone: string;
+          look: string | null;
+          registration_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          full_name: string;
+          full_name_key: string;
+          class_id: string;
+          phone: string;
+          look?: string | null;
+          registration_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string;
+          full_name_key?: string;
+          class_id?: string;
+          phone?: string;
+          look?: string | null;
+          registration_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "runway_entries_class_id_fkey";
+            columns: ["class_id"];
+            isOneToOne: false;
+            referencedRelation: "classes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "runway_entries_registration_id_fkey";
+            columns: ["registration_id"];
+            isOneToOne: false;
+            referencedRelation: "registrations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       staff: {
         Row: {
@@ -181,6 +232,10 @@ export type Database = {
           p_payer_name?: string | null;
         };
         Returns: { id: string; partner_full_name: string | null }[];
+      };
+      register_runway: {
+        Args: { p_full_name: string; p_class_id: string; p_phone: string; p_look?: string | null };
+        Returns: string;
       };
       link_partners: { Args: { p_a: string; p_b: string }; Returns: undefined };
       unlink_partner: { Args: { p_id: string }; Returns: undefined };

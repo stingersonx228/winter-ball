@@ -15,7 +15,12 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const links = [
     { href: "/admin", label: "Заявки" },
     { href: "/admin/check-in", label: "Вход на бал" },
-    ...(staff.role === "admin" ? [{ href: "/admin/settings", label: "Настройки" }] : []),
+    ...(staff.role === "admin"
+      ? [
+          { href: "/admin/defile", label: "Дефиле" },
+          { href: "/admin/settings", label: "Настройки" },
+        ]
+      : []),
   ];
 
   return (

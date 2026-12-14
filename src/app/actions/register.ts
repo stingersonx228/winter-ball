@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDictionary, type Dictionary } from "@/i18n/dictionary";
 import { getLocale } from "@/i18n/locale";
 import { normalizePhone } from "@/lib/phone";
+import { personName } from "@/lib/person-name";
 import { RECEIPT_MAX_BYTES, RECEIPT_TYPES, sniffReceiptMime } from "@/lib/receipt";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyTurnstile } from "@/lib/turnstile";
@@ -41,21 +42,6 @@ export type RegisterState =
       fieldErrors?: Partial<Record<RegisterField, string>>;
       values?: TextValues & { consent?: boolean; attendance?: Attendance };
     };
-
-function personName(e: Dictionary["errors"]) {
-  return z
-    .string()
-    .trim()
-    .transform((v) => v.replace(/\s+/g, " "))
-    .pipe(
-      z
-        .string()
-        .min(3, e.tooShort)
-        .max(120, e.tooLong)
-        .regex(/^[\p{L}][\p{L}' ’.-]*$/u, e.lettersOnly)
-        .refine((v) => v.split(" ").length >= 2, e.needSurname),
-    );
-}
 
 function buildSchema(e: Dictionary["errors"]) {
   const name = personName(e);

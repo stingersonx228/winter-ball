@@ -3,6 +3,7 @@ import { event } from "@/config/event";
 import { MotionRoot } from "@/components/motion-root";
 import { DressCodeScene } from "@/components/scenes/dress-code-scene";
 import { HeroScene } from "@/components/scenes/hero-scene";
+import { RunwayTeaser } from "@/components/scenes/runway-teaser";
 import { KineticHeading, ScrollReveal } from "@/components/scenes/scroll-reveal";
 import { StatementsSection } from "@/components/scenes/statements-section";
 import { StepsScene } from "@/components/scenes/steps-scene";
@@ -87,6 +88,8 @@ export default async function Home() {
           ) : null}
 
           {event.theme ? <DressCodeScene texts={t.dress} theme={event.theme} /> : null}
+
+          {data?.runwayOpen ? <RunwayTeaser texts={t.runway} /> : null}
 
           {event.program.length > 0 ? (
             <section aria-labelledby="program" className="bg-ivory px-6 pt-24 sm:px-10 sm:pt-32">

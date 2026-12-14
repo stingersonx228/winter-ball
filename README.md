@@ -33,6 +33,7 @@
    4. [`20261206120000_pairs.sql`](supabase/migrations/20261206120000_pairs.sql) — пара или зритель, класс пары, связывание пар. Применяйте **до** выкатки кода: новый сайт зовёт `register_student` с другими параметрами.
    5. [`20261206170000_optional_receipt.sql`](supabase/migrations/20261206170000_optional_receipt.sql) — заявка без чека. Тоже **до** выкатки кода, иначе заявки без чека будут отклоняться.
    6. [`20261206200000_kazakh_name_match.sql`](supabase/migrations/20261206200000_kazakh_name_match.sql) — пары ищутся без разницы между казахскими и русскими буквами (ұ=у, қ=к, ә=а…), уже ждущие заявки связываются.
+   7. [`20261214120000_runway.sql`](supabase/migrations/20261214120000_runway.sql) — запись девушек на дефиле «Red Carpet Royalty» (страница `/defile`, список в админке «Дефиле»), открывается и закрывается отдельно от бала.
 3. **Authentication → Sign In / Providers:** отключите *Allow new users to sign up*. Аккаунт казначея создаёт скрипт ниже.
 4. **Authentication → URL Configuration:** Site URL — адрес сайта, например `https://ball.example.com`.
 

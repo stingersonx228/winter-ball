@@ -196,3 +196,37 @@ export async function deleteClass(id: string): Promise<ActionResult> {
   revalidatePath("/");
   return done(undefined);
 }
+
+// ---------------------------------------------------------------------------
+// Дефиле
+// ---------------------------------------------------------------------------
+export async function deleteRunwayEntry(id: string): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return fail("Некорректные данные");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") return fail("Только для админа.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("runway_entries").delete().eq("id", id).select("id");
+  if (error) return fail(rpcErrorMessage(error));
+  if (!data.length) return fail("Запись не найдена.");
+  revalidatePath("/admin/defile");
+  return done(undefined);
+}
+
+export async function setRunwayOpen(open: boolean): Promise<ActionResult> {
+  if (typeof open !== "boolean") return fail("Некорректные данные");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") return fail("Только для админа.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("settings")
+    .update({ runway_open: open })
+    .eq("id", true)
+    .select("runway_open");
+  if (error) return fail(rpcErrorMessage(error));
+  if (!data.length) return fail("Недостаточно прав.");
+  revalidatePath("/admin/defile");
+  revalidatePath("/defile");
+  return done(undefined);
+}

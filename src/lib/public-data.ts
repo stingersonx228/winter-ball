@@ -6,6 +6,7 @@ import { compareClasses, formatClass } from "@/lib/format";
 
 export type PublicData = {
   registrationOpen: boolean;
+  runwayOpen: boolean;
   classes: { id: string; name: string }[];
 };
 
@@ -20,7 +21,7 @@ export async function getPublicData(): Promise<PublicData | null> {
 
   try {
     const [settings, classes] = await Promise.all([
-      supabase.from("settings").select("registration_open").eq("id", true).single(),
+      supabase.from("settings").select("registration_open, runway_open").eq("id", true).single(),
       supabase.from("classes").select("id, grade, letter"),
     ]);
     if (settings.error || classes.error) {
@@ -29,6 +30,7 @@ export async function getPublicData(): Promise<PublicData | null> {
     }
     return {
       registrationOpen: settings.data.registration_open,
+      runwayOpen: settings.data.runway_open,
       classes: [...classes.data]
         .sort(compareClasses)
         .map((c) => ({ id: c.id, name: formatClass(c.grade, c.letter) })),
