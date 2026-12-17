@@ -18,7 +18,8 @@ export const statusLabel: Record<RegistrationStatus, string> = {
 };
 
 // +77001234567 → +7 700 123 45 67
-export function formatPhone(phone: string): string {
+export function formatPhone(phone: string | null): string {
+  if (!phone) return "";
   const m = /^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/.exec(phone);
   return m ? `+7 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : phone;
 }

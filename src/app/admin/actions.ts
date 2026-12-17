@@ -65,6 +65,18 @@ export async function setCheckedIn(
   return done({ checkedInAt: data ?? null });
 }
 
+// Ученика нет среди оплативших: спросили на месте и решили пустить. Оплата и вход ставятся сразу.
+export async function admitAtDoor(id: string): Promise<ActionResult<{ checkedInAt: string }>> {
+  if (!idSchema.safeParse(id).success) return fail("Некорректные данные");
+  if (!(await currentStaff())) return fail("Сессия истекла. Войдите снова.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admit_at_door", { p_id: id });
+  if (error) return fail(rpcErrorMessage(error));
+  refreshAdmin();
+  return done({ checkedInAt: data });
+}
+
 // ---------------------------------------------------------------------------
 // Пары (только админ): связать вручную, разорвать связь, перевести в зрители
 // ---------------------------------------------------------------------------

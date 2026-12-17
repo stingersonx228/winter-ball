@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
 import type { RegistrationStatus } from "@/lib/database.types";
 import { LocalTime } from "@/components/local-time";
-import { setCheckedIn } from "../actions";
+import { admitAtDoor, setCheckedIn } from "../actions";
 import { StatusBadge } from "../badges";
 
 type Row = {
@@ -17,7 +17,16 @@ type Row = {
   checkedInAt: string | null;
 };
 
-const normalize = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+// Ищем без разницы между казахскими и русскими буквами: «Нурлан» находит «Нұрлан».
+const KZ = "әғқңөұүһі";
+const RU = "агкноуухи";
+const normalize = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[әғқңөұүһі]/g, (c) => RU[KZ.indexOf(c)])
+    .replace(/\s+/g, " ")
+    .trim();
 
 const REFRESH_MS = 20_000;
 const MAX_RESULTS = 30;
@@ -76,7 +85,7 @@ export function CheckInList({ rows }: { rows: Row[] }) {
         <p className="py-8 text-center text-sm text-muted">Начните вводить фамилию.</p>
       ) : results.length === 0 ? (
         <p className="rounded-xl border border-dashed border-red-200 bg-red-50 px-4 py-8 text-center text-sm text-red-700">
-          Никого не нашли. Если ученика нет в списке — на бал не пропускаем.
+          Никого не нашли. Попробуйте другое написание фамилии или только имя. Если ученика нет совсем — решает организатор.
         </p>
       ) : (
         <ul className="space-y-2">
@@ -94,7 +103,7 @@ function CheckInRow({ row }: { row: Row }) {
   const [error, setError] = useState<string | null>(null);
   // Server Action делает revalidatePath, поэтому свежие данные приходят в props сразу после ответа.
   const checkedInAt = row.checkedInAt;
-  const allowed = row.status === "verified";
+  const allowed = row.status === "verified" && row.paid;
 
   const toggle = (next: boolean) => {
     setError(null);
@@ -145,9 +154,28 @@ function CheckInRow({ row }: { row: Row }) {
             {pending ? "Отмечаем…" : "Пропустить"}
           </button>
         ) : (
-          <span className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-            {row.status === "rejected" ? "Заявка отклонена" : "Оплата не подтверждена"}
-          </span>
+          <div className="flex flex-col items-end gap-2">
+            <span className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+              {row.status === "rejected" ? "Заявка отклонена" : "Нет в списке оплативших"}
+            </span>
+            <button
+              disabled={pending}
+              onClick={() => {
+                const ok = window.confirm(
+                  `«${row.fullName}» нет среди оплативших. Спросили на месте и пускаем? Оплата отметится, вход — тоже.`,
+                );
+                if (!ok) return;
+                setError(null);
+                startTransition(async () => {
+                  const res = await admitAtDoor(row.id);
+                  if (!res.ok) setError(res.error);
+                });
+              }}
+              className="h-10 rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            >
+              {pending ? "Отмечаем…" : "Спросили — пропустить"}
+            </button>
+          </div>
         )}
       </div>
       {error ? (

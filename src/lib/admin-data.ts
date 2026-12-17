@@ -10,7 +10,9 @@ export type RegistrationRow = {
   fullName: string;
   className: string;
   classId: string;
-  phone: string;
+  phone: string | null;
+  // site — заявка с сайта, list — внесён из списка оплативших.
+  source: "site" | "list";
   attendance: Attendance;
   partnerName: string | null;
   partnerClassName: string | null;
@@ -36,13 +38,14 @@ export const filtersSchema = z.object({
 export type Filters = z.infer<typeof filtersSchema>;
 
 const SELECT =
-  "id, full_name, class_id, phone, attendance, partner_name, partner_class_id, partner_id, receipt_path, payer_name, status, rejection_reason, paid, checked_in_at, created_at, classes!registrations_class_id_fkey(grade, letter), partner_class:classes!registrations_partner_class_id_fkey(grade, letter)";
+  "id, full_name, class_id, phone, source, attendance, partner_name, partner_class_id, partner_id, receipt_path, payer_name, status, rejection_reason, paid, checked_in_at, created_at, classes!registrations_class_id_fkey(grade, letter), partner_class:classes!registrations_partner_class_id_fkey(grade, letter)";
 
 type RawRow = {
   id: string;
   full_name: string;
   class_id: string;
-  phone: string;
+  phone: string | null;
+  source: "site" | "list";
   attendance: Attendance;
   partner_name: string | null;
   partner_class_id: string | null;
@@ -65,6 +68,7 @@ function mapRow(r: RawRow): RegistrationRow {
     classId: r.class_id,
     className: r.classes ? formatClass(r.classes.grade, r.classes.letter) : "—",
     phone: r.phone,
+    source: r.source,
     attendance: r.attendance,
     partnerName: r.partner_name,
     partnerClassName: r.partner_class ? formatClass(r.partner_class.grade, r.partner_class.letter) : null,
@@ -197,7 +201,7 @@ export async function listRunway(): Promise<RunwayRow[]> {
   if (regs.error) throw new Error(`Не удалось загрузить заявки: ${regs.error.message}`);
 
   const byId = new Map(regs.data.map((r) => [r.id, r]));
-  const byPhone = new Map(regs.data.map((r) => [r.phone, r]));
+  const byPhone = new Map(regs.data.filter((r) => r.phone).map((r) => [r.phone, r]));
   const byName = new Map(regs.data.map((r) => [`${r.class_id}|${nameKey(r.full_name)}`, r]));
 
   return entries.data.map((e) => {

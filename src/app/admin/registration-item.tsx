@@ -89,11 +89,15 @@ export function RegistrationItem({
               <span className="mx-2">·</span>
             </>
           ) : null}
-          <a href={`tel:${row.phone}`} className="hover:text-ink">
-            {formatPhone(row.phone)}
-          </a>
+          {row.phone ? (
+            <a href={`tel:${row.phone}`} className="hover:text-ink">
+              {formatPhone(row.phone)}
+            </a>
+          ) : (
+            <span>без телефона</span>
+          )}
           <span className="mx-2">·</span>
-          заявка <LocalTime iso={row.createdAt} />
+          {row.source === "list" ? "из списка оплативших" : <>заявка <LocalTime iso={row.createdAt} /></>}
         </p>
         {row.status === "rejected" && row.rejectionReason ? (
           <p className="mt-1 text-sm text-red-700">Причина: {row.rejectionReason}</p>

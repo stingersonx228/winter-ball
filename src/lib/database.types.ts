@@ -124,7 +124,8 @@ export type Database = {
           full_name: string;
           full_name_key: string;
           class_id: string;
-          phone: string;
+          phone: string | null;
+          source: "site" | "list";
           status: RegistrationStatus;
           rejection_reason: string | null;
           status_changed_at: string | null;
@@ -148,7 +149,8 @@ export type Database = {
           full_name: string;
           full_name_key: string;
           class_id: string;
-          phone: string;
+          phone?: string | null;
+          source?: "site" | "list";
           status?: RegistrationStatus;
           rejection_reason?: string | null;
           status_changed_at?: string | null;
@@ -172,7 +174,8 @@ export type Database = {
           full_name?: string;
           full_name_key?: string;
           class_id?: string;
-          phone?: string;
+          phone?: string | null;
+          source?: "site" | "list";
           status?: RegistrationStatus;
           rejection_reason?: string | null;
           status_changed_at?: string | null;
@@ -237,6 +240,7 @@ export type Database = {
         Args: { p_full_name: string; p_class_id: string; p_phone: string; p_look?: string | null };
         Returns: string;
       };
+      admit_at_door: { Args: { p_id: string }; Returns: string };
       link_partners: { Args: { p_a: string; p_b: string }; Returns: undefined };
       unlink_partner: { Args: { p_id: string }; Returns: undefined };
       make_spectator: { Args: { p_id: string }; Returns: undefined };
