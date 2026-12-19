@@ -26,7 +26,9 @@ export function VoteGallery({ open, photos: initialPhotos, initialVotedNumber }:
     if (activeIndex < 0) return;
     setActiveId(photos[(activeIndex + delta + photos.length) % photos.length].id);
   };
-  const canVote = open && votedNumber === null;
+  // Кнопку показываем всем, кто не голосовал: страница могла открыться до старта, а сервер
+  // всё равно проверит, открыто ли голосование, и вернёт понятную ошибку.
+  const canVote = votedNumber === null;
 
   const findByNumber = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,8 +137,10 @@ function StatusBanner({ open, votedNumber, total }: { open: boolean; votedNumber
   if (!open) {
     return (
       <div role="status" className="mt-6 rounded-xl border border-white/15 bg-white/5 p-4">
-        <p className="font-semibold">Голосование сейчас закрыто.</p>
-        <p className="mt-1 text-sm text-mist">Фото можно смотреть, а голосовать — когда организаторы его откроют.</p>
+        <p className="font-semibold">Голосование ещё не открыто.</p>
+        <p className="mt-1 text-sm text-mist">
+          Фото уже можно смотреть. Когда организаторы объявят старт, просто нажмите на фото и голосуйте.
+        </p>
       </div>
     );
   }
@@ -169,7 +173,7 @@ function Lightbox({
   onVoted: (n: number) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const touchX = useRef<number | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   // Обработчики меняются на каждый рендер; держим свежие в ref, а эффект запускаем один раз на открытие.
   const handlers = useRef({ onClose, onPrev, onNext });
@@ -216,15 +220,24 @@ function Lightbox({
       <div
         className="relative flex min-h-0 flex-1 items-center justify-center px-2"
         onTouchStart={(e) => {
-          touchX.current = e.touches[0]?.clientX ?? null;
+          // Два пальца или увеличенное фото — это рассматривание, а не перелистывание.
+          const zoomed = (window.visualViewport?.scale ?? 1) > 1.01;
+          const t = e.touches[0];
+          touchStart.current = e.touches.length === 1 && !zoomed && t ? { x: t.clientX, y: t.clientY } : null;
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length > 1) touchStart.current = null;
         }}
         onTouchEnd={(e) => {
-          const start = touchX.current;
-          const end = e.changedTouches[0]?.clientX;
-          touchX.current = null;
-          if (start === null || end === undefined) return;
-          if (end - start > 60) onPrev();
-          if (start - end > 60) onNext();
+          const start = touchStart.current;
+          const t = e.changedTouches[0];
+          touchStart.current = null;
+          if (!start || !t) return;
+          const dx = t.clientX - start.x;
+          const dy = t.clientY - start.y;
+          if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+          if (dx > 0) onPrev();
+          else onNext();
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- файлы уже ужаты под размер, оптимизатор не нужен */}
@@ -239,14 +252,14 @@ function Lightbox({
         <button
           onClick={onPrev}
           aria-label="Предыдущее фото"
-          className="absolute left-2 top-1/2 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl hover:bg-white/20 sm:grid"
+          className="absolute left-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl hover:bg-white/20"
         >
           ‹
         </button>
         <button
           onClick={onNext}
           aria-label="Следующее фото"
-          className="absolute right-2 top-1/2 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl hover:bg-white/20 sm:grid"
+          className="absolute right-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl hover:bg-white/20"
         >
           ›
         </button>
