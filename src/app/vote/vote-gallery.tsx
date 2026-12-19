@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { VotePhoto } from "@/lib/voting";
 import { castVote } from "./actions";
 
@@ -10,14 +10,22 @@ type Props = {
   initialVotedNumber: number | null;
 };
 
-export function VoteGallery({ open, photos, initialVotedNumber }: Props) {
+export function VoteGallery({ open, photos: initialPhotos, initialVotedNumber }: Props) {
+  // Сервер перемешивает фото на каждый рендер, а после голоса страница обновляется (ставится cookie).
+  // Держим порядок первого показа, чтобы сетка и открытое фото не прыгали.
+  const [photos] = useState(initialPhotos);
   const [votedNumber, setVotedNumber] = useState<number | null>(initialVotedNumber);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const indexByNumber = useMemo(() => new Map(photos.map((p, i) => [p.number, i])), [photos]);
+  const activeIndex = activeId === null ? -1 : photos.findIndex((p) => p.id === activeId);
+  const step = (delta: number) => {
+    if (activeIndex < 0) return;
+    setActiveId(photos[(activeIndex + delta + photos.length) % photos.length].id);
+  };
   const canVote = open && votedNumber === null;
 
   const findByNumber = (e: React.FormEvent) => {
@@ -65,14 +73,14 @@ export function VoteGallery({ open, photos, initialVotedNumber }: Props) {
       )}
 
       <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-        {photos.map((photo, i) => {
+        {photos.map((photo) => {
           const isVoted = photo.number === votedNumber;
           const isHighlighted = photo.number === highlight;
           return (
             <li key={photo.id} id={`photo-${photo.number}`} className="scroll-mt-24">
               <button
                 type="button"
-                onClick={() => setActiveIndex(i)}
+                onClick={() => setActiveId(photo.id)}
                 aria-label={`Открыть фото №${photo.number}`}
                 className={`group relative block aspect-[3/4] w-full overflow-hidden rounded-xl bg-midnight-soft ring-2 transition ${
                   isVoted ? "ring-champagne" : isHighlighted ? "ring-ice-400" : "ring-transparent"
@@ -100,14 +108,14 @@ export function VoteGallery({ open, photos, initialVotedNumber }: Props) {
         })}
       </ul>
 
-      {activeIndex !== null && photos[activeIndex] && (
+      {activeIndex >= 0 && (
         <Lightbox
           photo={photos[activeIndex]}
           canVote={canVote}
           votedNumber={votedNumber}
-          onClose={() => setActiveIndex(null)}
-          onPrev={() => setActiveIndex((i) => (i === null ? i : (i - 1 + photos.length) % photos.length))}
-          onNext={() => setActiveIndex((i) => (i === null ? i : (i + 1) % photos.length))}
+          onClose={() => setActiveId(null)}
+          onPrev={() => step(-1)}
+          onNext={() => step(1)}
           onVoted={setVotedNumber}
         />
       )}
@@ -163,16 +171,18 @@ function Lightbox({
   const closeRef = useRef<HTMLButtonElement>(null);
   const touchX = useRef<number | null>(null);
 
-  const onKey = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft") onPrev();
-      if (e.key === "ArrowRight") onNext();
-    },
-    [onClose, onPrev, onNext],
-  );
+  // Обработчики меняются на каждый рендер; держим свежие в ref, а эффект запускаем один раз на открытие.
+  const handlers = useRef({ onClose, onPrev, onNext });
+  useEffect(() => {
+    handlers.current = { onClose, onPrev, onNext };
+  });
 
   useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handlers.current.onClose();
+      if (e.key === "ArrowLeft") handlers.current.onPrev();
+      if (e.key === "ArrowRight") handlers.current.onNext();
+    };
     const previous = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     document.addEventListener("keydown", onKey);
@@ -183,7 +193,7 @@ function Lightbox({
       document.body.style.overflow = overflow;
       previous?.focus();
     };
-  }, [onKey]);
+  }, []);
 
   return (
     <div

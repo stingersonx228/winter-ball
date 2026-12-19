@@ -51,8 +51,8 @@ def jpeg(img: Image.Image, max_side: int, quality: int) -> tuple[bytes, int, int
 
 
 def request(url: str, key: str, method: str, body: bytes, content_type: str, extra: dict[str, str] | None = None):
-    # Новый секретный ключ (sb_secret_...) не JWT: передаём только в apikey, без Authorization.
-    headers = {"apikey": key, "Content-Type": content_type}
+    # Storage без Authorization не принимает запрос; шлюз Supabase сам меняет sb_secret_ на JWT.
+    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": content_type}
     headers.update(extra or {})
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
