@@ -19,6 +19,7 @@ export type Database = {
           id: boolean;
           registration_open: boolean;
           runway_open: boolean;
+          voting_open: boolean;
           updated_at: string;
           updated_by: string | null;
         };
@@ -26,6 +27,7 @@ export type Database = {
           id?: boolean;
           registration_open?: boolean;
           runway_open?: boolean;
+          voting_open?: boolean;
           updated_at?: string;
           updated_by?: string | null;
         };
@@ -33,6 +35,7 @@ export type Database = {
           id?: boolean;
           registration_open?: boolean;
           runway_open?: boolean;
+          voting_open?: boolean;
           updated_at?: string;
           updated_by?: string | null;
         };
@@ -218,6 +221,56 @@ export type Database = {
           },
         ];
       };
+      photos: {
+        Row: {
+          id: string;
+          number: number;
+          thumb_path: string;
+          full_path: string;
+          width: number;
+          height: number;
+          source_name: string | null;
+          is_visible: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          number?: number;
+          thumb_path: string;
+          full_path: string;
+          width: number;
+          height: number;
+          source_name?: string | null;
+          is_visible?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          number?: number;
+          thumb_path?: string;
+          full_path?: string;
+          width?: number;
+          height?: number;
+          source_name?: string | null;
+          is_visible?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      votes: {
+        Row: { voter_id: string; photo_id: string; created_at: string };
+        Insert: { voter_id: string; photo_id: string; created_at?: string };
+        Update: { voter_id?: string; photo_id?: string; created_at?: string };
+        Relationships: [
+          {
+            foreignKeyName: "votes_photo_id_fkey";
+            columns: ["photo_id"];
+            isOneToOne: false;
+            referencedRelation: "photos";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -250,6 +303,7 @@ export type Database = {
       };
       set_registration_paid: { Args: { p_id: string; p_paid: boolean }; Returns: undefined };
       set_checked_in: { Args: { p_id: string; p_checked_in: boolean }; Returns: string | null };
+      cast_vote: { Args: { p_voter_id: string; p_photo_id: string }; Returns: number };
     };
     Enums: {
       staff_role: StaffRole;

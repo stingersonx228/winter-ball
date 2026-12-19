@@ -242,3 +242,45 @@ export async function setRunwayOpen(open: boolean): Promise<ActionResult> {
   revalidatePath("/defile");
   return done(undefined);
 }
+
+// ---------------------------------------------------------------------------
+// Голосование за фото (только админ)
+// ---------------------------------------------------------------------------
+export async function setVotingOpen(open: boolean): Promise<ActionResult> {
+  if (typeof open !== "boolean") return fail("Некорректные данные");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") return fail("Только для админа.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("settings")
+    .update({ voting_open: open })
+    .eq("id", true)
+    .select("voting_open");
+  if (error) return fail(rpcErrorMessage(error));
+  if (!data.length) return fail("Недостаточно прав.");
+  refreshAdmin();
+  revalidatePath("/vote");
+  return done(undefined);
+}
+
+const photoVisibilityInput = z.object({ id: idSchema, visible: z.boolean() });
+
+export async function setPhotoVisible(input: z.input<typeof photoVisibilityInput>): Promise<ActionResult> {
+  const parsed = photoVisibilityInput.safeParse(input);
+  if (!parsed.success) return fail("Некорректные данные");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") return fail("Только для админа.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("photos")
+    .update({ is_visible: parsed.data.visible })
+    .eq("id", parsed.data.id)
+    .select("id");
+  if (error) return fail(rpcErrorMessage(error));
+  if (!data.length) return fail("Фото не найдено.");
+  refreshAdmin();
+  revalidatePath("/vote");
+  return done(undefined);
+}

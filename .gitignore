@@ -45,3 +45,7 @@ next-env.d.ts
 
 # общий аккаунт организаторов, только локально
 .admin-credentials.txt
+
+# Фото для голосования (лица учеников, в git не кладём)
+/photos-inbox/
+/photos-selected/

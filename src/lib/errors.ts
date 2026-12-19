@@ -15,6 +15,8 @@ const messages: Record<string, string> = {
   partner_is_self: "Нельзя связать ученика с самим собой.",
   unknown_attendance: "Выберите: пара или зритель.",
   already_linked: "Один из учеников уже связан с парой. Сначала разорвите связь.",
+  voting_closed: "Голосование сейчас закрыто.",
+  photo_not_found: "Это фото больше не участвует в голосовании. Обновите страницу.",
 };
 
 export type ActionResult<T = undefined> =
