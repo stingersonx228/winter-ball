@@ -7,7 +7,7 @@ OpenCV Zoo, переименованные в yunet.onnx (face_detection_yunet_2
     python select_photos.py --in photos-inbox --out photos-selected --models <папка с .onnx>
 
 Что получается в --out:
-  selected/       отобранные фото (оригиналы, повёрнутые по EXIF)
+  selected/       отобранные фото (копии оригиналов; поворот по EXIF делает загрузчик)
   report.json     какие фото взяты, сколько людей на каждом, какие отброшены и почему
   people/         листы с лицами каждого найденного человека, чтобы глазами проверить склейки
   sheet-*.jpg     обзорные листы отобранных фото с номерами
@@ -35,10 +35,14 @@ except ImportError:  # HEIC с айфонов тогда просто не пр�
 
 EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 DETECT_MAX_SIDE = 1600
-# Порог OpenCV для SFace (косинус). Выше — строже, меньше ложных склеек, но один человек может стать двумя.
-DEFAULT_MATCH = 0.42
-MIN_FACE_PX = 36
+# Порог похожести SFace (косинус) для средней связи кластеров. Выше — строже: меньше ложных склеек,
+# но один человек может стать двумя. Склейка двоих хуже (человек выпадает из галереи), чем раскол
+# одного (просто лишний похожий кадр), поэтому средняя связь, а не одиночная.
+DEFAULT_MATCH = 0.5
+# Мелкие и обрезанные краем лица дают шумные векторы и ложные «новые люди».
+MIN_FACE_PX = 48
 MIN_SCORE = 0.85
+CROP_PX = 96
 
 
 @dataclass
@@ -48,6 +52,7 @@ class Face:
     score: float
     feat: np.ndarray
     area: int
+    crop: Image.Image
     person: int = -1
 
 
@@ -62,6 +67,8 @@ class Photo:
 def load_rgb(path: Path) -> Image.Image:
     img = Image.open(path)
     img = ImageOps.exif_transpose(img)
+    if img.mode in ("I", "I;16", "I;16B", "I;16L"):  # 16-битный PNG иначе станет белым
+        img = img.point(lambda v: v / 256).convert("L")
     return img.convert("RGB")
 
 
@@ -76,6 +83,14 @@ def main() -> int:
     ap.add_argument("--models", required=True, type=Path)
     ap.add_argument("--match", type=float, default=DEFAULT_MATCH)
     args = ap.parse_args()
+
+    inp, out = args.inp.resolve(), args.out.resolve()
+    if out == inp or out in inp.parents or inp in out.parents:
+        print("--out не должен совпадать с --in, лежать внутри него или содержать его", file=sys.stderr)
+        return 2
+    if out.exists() and any(out.iterdir()) and not (out / "report.json").exists():
+        print(f"{out} уже существует и это не прошлый результат отбора, не трогаю", file=sys.stderr)
+        return 2
 
     files = sorted(p for p in args.inp.rglob("*") if p.suffix.lower() in EXTS and not p.name.startswith("."))
     if not files:
@@ -92,33 +107,15 @@ def main() -> int:
     skipped: list[dict] = []
 
     for n, path in enumerate(files, 1):
-        try:
-            img = load_rgb(path)
-        except Exception as e:  # битый файл не должен ронять весь прогон
-            skipped.append({"file": str(path.relative_to(args.inp)), "reason": f"не читается: {e}"})
+        try:  # одно битое или странное фото не должно ронять весь прогон
+            photo, found = detect(path, detector, recognizer, len(photos))
+        except Exception as e:
+            skipped.append({"file": str(path.relative_to(args.inp)), "reason": f"не обработано: {e}"})
+            print(f"[{n}/{len(files)}] {path.name}: пропущено ({e})", flush=True)
             continue
-        scale = min(1.0, DETECT_MAX_SIDE / max(img.size))
-        small = img.resize((round(img.width * scale), round(img.height * scale))) if scale < 1 else img
-        bgr = to_bgr(small)
-        h, w = bgr.shape[:2]
-        detector.setInputSize((w, h))
-        _, dets = detector.detect(bgr)
-
-        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-        photo = Photo(path=path, size=img.size, sharpness=float(cv2.Laplacian(gray, cv2.CV_64F).var()))
-        idx = len(photos)
         photos.append(photo)
-
-        for d in dets if dets is not None else []:
-            x, y, fw, fh = (int(v) for v in d[:4])
-            if min(fw, fh) < MIN_FACE_PX:
-                continue
-            aligned = recognizer.alignCrop(bgr, d)
-            feat = recognizer.feature(aligned).flatten()
-            feat = feat / (np.linalg.norm(feat) + 1e-9)
-            faces.append(
-                Face(photo=idx, box=(x, y, fw, fh), score=float(d[-1]), feat=feat, area=fw * fh)
-            )
+        for face in found:
+            faces.append(face)
             photo.faces.append(len(faces) - 1)
         print(f"[{n}/{len(files)}] {path.name}: лиц {len(photo.faces)}", flush=True)
 
@@ -126,11 +123,16 @@ def main() -> int:
         print("Лиц не найдено ни на одном фото", file=sys.stderr)
         return 1
 
-    # Кластеризация: связываем лица с похожестью выше порога (union-find), лица одного фото не склеиваем.
-    feats = np.stack([f.feat for f in faces]).astype(np.float64)
+    # Кластеризация: идём по парам лиц от самых похожих; два кластера сливаем, только если средняя
+    # похожесть всех их лиц выше порога. Лица одного фото никогда не склеиваем.
+    feats = np.stack([f.feat for f in faces]).astype(np.float32)
     # numpy на macOS (Accelerate) иногда сыпет ложными предупреждениями в matmul; NaN на всякий случай обнуляем.
     with np.errstate(all="ignore"):
         sim = np.nan_to_num(feats @ feats.T)
+    ii, jj = np.nonzero(np.triu(sim, 1) >= args.match)
+    order = np.argsort(-sim[ii, jj], kind="stable")
+    del sim
+
     parent = list(range(len(faces)))
 
     def find(i: int) -> int:
@@ -140,17 +142,18 @@ def main() -> int:
         return i
 
     members: dict[int, set[int]] = {i: {faces[i].photo} for i in range(len(faces))}
-    order = np.dstack(np.unravel_index(np.argsort(-sim, axis=None), sim.shape))[0]
-    for i, j in order:
-        if i >= j:
-            continue
-        if sim[i, j] < args.match:
-            break
-        ri, rj = find(int(i)), find(int(j))
+    sums: dict[int, np.ndarray] = {i: feats[i].astype(np.float64) for i in range(len(faces))}
+    size: dict[int, int] = {i: 1 for i in range(len(faces))}
+    for k in order:
+        ri, rj = find(int(ii[k])), find(int(jj[k]))
         if ri == rj or members[ri] & members[rj]:
+            continue
+        if float(sums[ri] @ sums[rj]) / (size[ri] * size[rj]) < args.match:
             continue
         parent[rj] = ri
         members[ri] |= members.pop(rj)
+        sums[ri] += sums.pop(rj)
+        size[ri] += size.pop(rj)
 
     roots: dict[int, int] = {}
     for i, f in enumerate(faces):
@@ -174,11 +177,11 @@ def main() -> int:
         covered |= {faces[f].person for f in photos[best].faces}
         remaining.discard(best)
 
-    out_sel = args.out / "selected"
-    if args.out.exists():
-        shutil.rmtree(args.out)
+    out_sel = out / "selected"
+    if out.exists():  # выше проверено, что это прошлый результат отбора, а не чужая папка
+        shutil.rmtree(out)
     out_sel.mkdir(parents=True)
-    (args.out / "people").mkdir()
+    (out / "people").mkdir()
 
     report = {"total": len(photos), "people": person_count, "selected": [], "dropped": []}
     for rank, i in enumerate(chosen, 1):
@@ -198,7 +201,13 @@ def main() -> int:
         if i in chosen_set:
             continue
         reason = "лиц не найдено" if not p.faces else "все люди уже есть на других фото"
-        report["dropped"].append({"file": str(p.path.relative_to(args.inp)), "reason": reason})
+        report["dropped"].append(
+            {
+                "file": str(p.path.relative_to(args.inp)),
+                "reason": reason,
+                "people": sorted({faces[f].person for f in p.faces}),
+            }
+        )
     report["dropped"].extend(skipped)
     (args.out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
 
@@ -212,13 +221,38 @@ def main() -> int:
     return 0
 
 
-def crop_face(photo: Photo, face: Face, size: int = 96) -> Image.Image:
-    img = load_rgb(photo.path)
+def detect(path: Path, detector, recognizer, idx: int) -> tuple[Photo, list[Face]]:
+    img = load_rgb(path)
     scale = min(1.0, DETECT_MAX_SIDE / max(img.size))
-    x, y, w, h = (v / scale for v in face.box)
-    pad = 0.25 * max(w, h)
-    box = (max(0, x - pad), max(0, y - pad), min(img.width, x + w + pad), min(img.height, y + h + pad))
-    return img.crop(tuple(int(v) for v in box)).resize((size, size))
+    small = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale)))) if scale < 1 else img
+    bgr = to_bgr(small)
+    h, w = bgr.shape[:2]
+    detector.setInputSize((w, h))
+    _, dets = detector.detect(bgr)
+
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    photo = Photo(path=path, size=img.size, sharpness=float(cv2.Laplacian(gray, cv2.CV_64F).var()))
+    found: list[Face] = []
+    for d in dets if dets is not None else []:
+        x, y, fw, fh = (int(v) for v in d[:4])
+        if min(fw, fh) < MIN_FACE_PX or x < 0 or y < 0 or x + fw > w or y + fh > h:
+            continue
+        aligned = recognizer.alignCrop(bgr, d)
+        feat = recognizer.feature(aligned).flatten()
+        feat = feat / (np.linalg.norm(feat) + 1e-9)
+        pad = int(0.25 * max(fw, fh))
+        crop = small.crop((max(0, x - pad), max(0, y - pad), min(w, x + fw + pad), min(h, y + fh + pad)))
+        found.append(
+            Face(
+                photo=idx,
+                box=(x, y, fw, fh),
+                score=float(d[-1]),
+                feat=feat,
+                area=fw * fh,
+                crop=crop.resize((CROP_PX, CROP_PX)),
+            )
+        )
+    return photo, found
 
 
 def write_people_sheets(folder: Path, photos: list[Photo], faces: list[Face], person_count: int) -> None:
@@ -235,7 +269,7 @@ def write_people_sheets(folder: Path, photos: list[Photo], faces: list[Face], pe
         for row, pid in enumerate(chunk):
             draw.text((4, row * size + size // 2 - 6), f"#{pid}", fill="black")
             for col, f in enumerate(by_person[pid][:per_row]):
-                sheet.paste(crop_face(photos[f.photo], f, size), (60 + col * size, row * size))
+                sheet.paste(f.crop, (60 + col * size, row * size))
         sheet.save(folder / f"people-{sheet_no:02d}.jpg", quality=80)
 
 

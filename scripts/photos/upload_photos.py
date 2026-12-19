@@ -5,18 +5,20 @@
 
     python upload_photos.py photos-selected/selected [--env .env.local]
 
-Повторный запуск загрузит фото ещё раз (это новые строки), поэтому запускать на одну папку один раз.
+Повторный запуск безопасен: папка в бакете — хеш содержимого файла, файлы перезаписываются, а строка
+с тем же full_path не дублируется. Если загрузка оборвалась, просто запустите её ещё раз.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
-import uuid
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -54,12 +56,21 @@ def request(url: str, key: str, method: str, body: bytes, content_type: str, ext
     # Storage без Authorization не принимает запрос; шлюз Supabase сам меняет sb_secret_ на JWT.
     headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": content_type}
     headers.update(extra or {})
-    req = urllib.request.Request(url, data=body, method=method, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=60) as res:
-            return res.read()
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"{method} {url.split('?')[0]} -> {e.code}: {e.read().decode(errors='replace')[:300]}") from e
+    last: Exception | None = None
+    for attempt in range(3):  # Wi-Fi на балу нестабильный: три попытки с паузой
+        req = urllib.request.Request(url, data=body, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as res:
+                return res.read()
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:300]
+            last = RuntimeError(f"{method} {url.split('?')[0]} -> {e.code}: {detail}")
+            if e.code < 500 and e.code != 429:
+                break
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            last = RuntimeError(f"{method} {url.split('?')[0]}: {e}")
+        time.sleep(1.5 * (attempt + 1))
+    raise last if last else RuntimeError("неизвестная ошибка")
 
 
 def main() -> int:
@@ -83,7 +94,7 @@ def main() -> int:
             img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
             thumb, _, _ = jpeg(img, 640, 78)
             full, w, h = jpeg(img, 1600, 82)
-            folder = uuid.uuid4().hex
+            folder = hashlib.sha256(path.read_bytes()).hexdigest()[:32]
             thumb_path, full_path = f"{folder}/thumb.jpg", f"{folder}/full.jpg"
             for obj, data in ((thumb_path, thumb), (full_path, full)):
                 request(
@@ -92,21 +103,22 @@ def main() -> int:
                     "POST",
                     data,
                     "image/jpeg",
-                    {"cache-control": "max-age=31536000", "x-upsert": "false"},
+                    {"cache-control": "max-age=31536000", "x-upsert": "true"},
                 )
             row = json.dumps(
                 {"thumb_path": thumb_path, "full_path": full_path, "width": w, "height": h, "source_name": path.name}
             ).encode()
             res = request(
-                f"{base}/rest/v1/photos?select=number",
+                f"{base}/rest/v1/photos?on_conflict=full_path&select=number",
                 key,
                 "POST",
                 row,
                 "application/json",
-                {"Prefer": "return=representation"},
+                {"Prefer": "return=representation,resolution=ignore-duplicates"},
             )
-            number = json.loads(res)[0]["number"]
-            print(f"[{n}/{len(files)}] {path.name} -> фото №{number} ({len(thumb) // 1024}+{len(full) // 1024} КБ)", flush=True)
+            rows = json.loads(res)
+            label = f"фото №{rows[0]['number']}" if rows else "уже было загружено"
+            print(f"[{n}/{len(files)}] {path.name} -> {label} ({len(thumb) // 1024}+{len(full) // 1024} КБ)", flush=True)
         except Exception as e:  # одно битое фото не должно останавливать загрузку остальных
             failed += 1
             print(f"[{n}/{len(files)}] {path.name}: ОШИБКА {e}", file=sys.stderr, flush=True)
