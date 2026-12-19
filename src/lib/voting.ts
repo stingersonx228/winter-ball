@@ -13,6 +13,7 @@ export type VotePhoto = {
   fullUrl: string;
   width: number;
   height: number;
+  featured: boolean;
 };
 
 export type VotingData = {
@@ -35,7 +36,7 @@ export async function getVotingData(voterId: string | null): Promise<VotingData>
     supabase.from("settings").select("voting_open").eq("id", true).single(),
     supabase
       .from("photos")
-      .select("id, number, thumb_path, full_path, width, height")
+      .select("id, number, thumb_path, full_path, width, height, featured")
       .eq("is_visible", true)
       .order("number"),
     voterId
@@ -56,6 +57,7 @@ export async function getVotingData(voterId: string | null): Promise<VotingData>
       fullUrl: photoUrl(p.full_path),
       width: p.width,
       height: p.height,
+      featured: p.featured,
     })),
     votedNumber: vote.data?.photos?.number ?? null,
   };

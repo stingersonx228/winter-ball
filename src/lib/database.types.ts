@@ -231,6 +231,7 @@ export type Database = {
           height: number;
           source_name: string | null;
           is_visible: boolean;
+          featured: boolean;
           created_at: string;
         };
         Insert: {
@@ -242,6 +243,7 @@ export type Database = {
           height: number;
           source_name?: string | null;
           is_visible?: boolean;
+          featured?: boolean;
           created_at?: string;
         };
         Update: {
@@ -253,6 +255,7 @@ export type Database = {
           height?: number;
           source_name?: string | null;
           is_visible?: boolean;
+          featured?: boolean;
           created_at?: string;
         };
         Relationships: [];

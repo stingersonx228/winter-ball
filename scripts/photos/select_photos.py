@@ -43,6 +43,8 @@ DEFAULT_MATCH = 0.5
 MIN_FACE_PX = 48
 MIN_SCORE = 0.85
 CROP_PX = 96
+# Главные люди кадра: лицо не меньше этой доли от самого крупного лица на фото. Фон и толпа не считаются.
+DEFAULT_MAIN_RATIO = 0.45
 
 
 @dataclass
@@ -82,6 +84,12 @@ def main() -> int:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--models", required=True, type=Path)
     ap.add_argument("--match", type=float, default=DEFAULT_MATCH)
+    ap.add_argument("--main-ratio", type=float, default=DEFAULT_MAIN_RATIO)
+    ap.add_argument(
+        "--allow-repeats",
+        action="store_true",
+        help="брать фото, даже если на нём уже показанных людей больше, чем новых",
+    )
     args = ap.parse_args()
 
     inp, out = args.inp.resolve(), args.out.resolve()
@@ -108,7 +116,7 @@ def main() -> int:
 
     for n, path in enumerate(files, 1):
         try:  # одно битое или странное фото не должно ронять весь прогон
-            photo, found = detect(path, detector, recognizer, len(photos))
+            photo, found = detect(path, detector, recognizer, len(photos), args.main_ratio)
         except Exception as e:
             skipped.append({"file": str(path.relative_to(args.inp)), "reason": f"не обработано: {e}"})
             print(f"[{n}/{len(files)}] {path.name}: пропущено ({e})", flush=True)
@@ -160,21 +168,34 @@ def main() -> int:
         f.person = roots.setdefault(find(i), len(roots))
     person_count = len(roots)
 
-    # Жадное покрытие: берём фото, которое добавляет больше всего новых людей; при равенстве — где лица крупнее и фото резче.
+    # Жадное покрытие: берём фото, которое добавляет больше всего новых людей и меньше всего повторяет
+    # уже показанных; при равенстве — где лица крупнее и фото резче. Чтобы один человек не кочевал по
+    # множеству снимков, фото берём, только если новых людей на нём не меньше, чем уже показанных.
     covered: set[int] = set()
     chosen: list[int] = []
     remaining = {i for i, p in enumerate(photos) if p.faces}
-    while remaining:
-        def gain(i: int) -> tuple[int, float, float]:
-            new = {faces[f].person for f in photos[i].faces} - covered
-            new_area = sum(faces[f].area for f in photos[i].faces if faces[f].person in new)
-            return (len(new), new_area, photos[i].sharpness)
 
-        best = max(remaining, key=gain)
-        if gain(best)[0] == 0:
+    def people_of(i: int) -> set[int]:
+        return {faces[f].person for f in photos[i].faces}
+
+    def gain(i: int) -> tuple[float, int, float, float]:
+        ppl = people_of(i)
+        new = ppl - covered
+        old = len(ppl) - len(new)
+        new_area = sum(faces[f].area for f in photos[i].faces if faces[f].person in new)
+        return (len(new) - 0.5 * old, len(new), new_area, photos[i].sharpness)
+
+    while remaining:
+        eligible = [
+            i
+            for i in remaining
+            if (n := len(people_of(i) - covered)) > 0 and (args.allow_repeats or n >= len(people_of(i)) - n)
+        ]
+        if not eligible:
             break
+        best = max(eligible, key=gain)
         chosen.append(best)
-        covered |= {faces[f].person for f in photos[best].faces}
+        covered |= people_of(best)
         remaining.discard(best)
 
     out_sel = out / "selected"
@@ -200,7 +221,12 @@ def main() -> int:
     for i, p in enumerate(photos):
         if i in chosen_set:
             continue
-        reason = "лиц не найдено" if not p.faces else "все люди уже есть на других фото"
+        if not p.faces:
+            reason = "лиц не найдено"
+        elif people_of(i) - covered:
+            reason = "уже показанных людей больше, чем новых"
+        else:
+            reason = "все люди уже есть на других фото"
         report["dropped"].append(
             {
                 "file": str(p.path.relative_to(args.inp)),
@@ -221,7 +247,7 @@ def main() -> int:
     return 0
 
 
-def detect(path: Path, detector, recognizer, idx: int) -> tuple[Photo, list[Face]]:
+def detect(path: Path, detector, recognizer, idx: int, main_ratio: float) -> tuple[Photo, list[Face]]:
     img = load_rgb(path)
     scale = min(1.0, DETECT_MAX_SIDE / max(img.size))
     small = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale)))) if scale < 1 else img
@@ -252,6 +278,9 @@ def detect(path: Path, detector, recognizer, idx: int) -> tuple[Photo, list[Face
                 crop=crop.resize((CROP_PX, CROP_PX)),
             )
         )
+    if found:  # оставляем только главных людей кадра, толпу на фоне не считаем
+        biggest = max(max(f.box[2], f.box[3]) for f in found)
+        found = [f for f in found if max(f.box[2], f.box[3]) >= main_ratio * biggest]
     return photo, found
 
 

@@ -34,8 +34,13 @@ export default async function VotePage() {
           Нажмите на фото, чтобы рассмотреть его, и отдайте голос за самое лучшее. Голос один, изменить его
           нельзя.
         </p>
-        {/* Каждая перезагрузка перемешивает фото, чтобы первые в списке не собирали голоса за счёт места. */}
-        <VoteGallery open={data.open} photos={shuffle(data.photos)} initialVotedNumber={data.votedNumber} />
+        {/* Удачные фото идут первыми; внутри каждой группы порядок перемешивается при каждой загрузке,
+            чтобы первые в списке не собирали голоса за счёт места. */}
+        <VoteGallery
+          open={data.open}
+          photos={[...shuffle(data.photos.filter((p) => p.featured)), ...shuffle(data.photos.filter((p) => !p.featured))]}
+          initialVotedNumber={data.votedNumber}
+        />
       </div>
     </main>
   );
