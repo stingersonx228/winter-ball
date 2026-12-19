@@ -49,3 +49,4 @@ next-env.d.ts
 # Фото для голосования (лица учеников, в git не кладём)
 /photos-inbox/
 /photos-selected/
+/print/
